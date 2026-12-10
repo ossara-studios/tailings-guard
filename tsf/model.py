@@ -1,0 +1,47 @@
+"""The Python model: plant physics + forecast optimizer, with no networking.
+
+One call per EAE scan:  sensors, rec = model.step(cmd, ext, eae)
+  cmd : EAE's commands (pump run/speed, make-up valve, reclaim setpoint for the log)
+  ext : this step's exogenous inputs from EAE's data list (rain, evaporation, demand, tailings water)
+  eae : values EAE passes to the IT layer (validated level, available pump capacity)
+returns the instrument readings for the next scan and the latest optimizer recommendation.
+
+The OPC UA server (opcua_link.py) exposes exactly this call as the Model.Step method, so an EAE run against
+the server and an offline run give the same numbers.
+"""
+from .plant import Plant, Faults
+from .optimizer import Optimizer
+
+
+class Model:
+    def __init__(self, p, wx, faults=None, fc_mode="normal", use_optimizer=True, opt_dead=None):
+        self.p, self.wx, self.fc_mode = p, wx, fc_mode
+        self.plant = Plant(p, faults or Faults())
+        self.opt = Optimizer(p) if use_optimizer else None
+        self.opt_dead = opt_dead if opt_dead is not None else 1e18
+        self.optimizer_killed = False
+        self.rec = None
+        self.last_opt = -1e18
+        self.data_mismatch = 0                      # EAE's data list differs from the model's copy
+        self._optimize(dict(level=p.h_op, cap=p.n_duty * p.pump_cap))
+        self.s = self.plant.sensors()               # instrument readings are taken once per step
+
+    def sensors(self):
+        return dict(self.s)
+
+    def _optimize(self, eae):
+        t = self.plant.t
+        if self.opt is None or self.optimizer_killed or t >= self.opt_dead or t - self.last_opt < 3600:
+            return
+        s = dict(t=t, demand=self.wx.demand(t), pump_cap=eae["cap"], cp_frac=self.plant.cp / self.p.cp_cap)
+        self.rec = self.opt.recommend(s, eae["level"], self.wx.forecast(t, 72, self.fc_mode), self.p.evap_mm_d)
+        self.last_opt = t
+
+    def step(self, cmd, ext, eae):
+        own = self.wx.ext(self.plant.t)
+        if abs(own["rain_mm_h"] - ext["rain_mm_h"]) > 1e-9 or abs(own["demand"] - ext["demand"]) > 1e-9:
+            self.data_mismatch += 1                 # EAE is the source of truth; this is a diagnostic only
+        self.plant.step(cmd, ext)
+        self._optimize(eae)                         # the recommendation for the next scan
+        self.s = self.plant.sensors()
+        return dict(self.s), self.rec

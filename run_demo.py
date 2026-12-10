@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""Ossara TSF demo: one entry point for everything. Works the same on Windows, macOS and Linux.
+
+  python run_demo.py                  all 14 scenarios x 3 strategies, figures and summary  (~45 s)
+  python run_demo.py S2_extreme_storm only the named scenario(s)
+  python run_demo.py --selftest       checks: water balance, interlocks, fault handling, determinism
+  python run_demo.py --sensitivity    effect of the normal operating level (5.5 / 6.0 / 6.5 m)
+  python run_demo.py --opcua-check    repeat S2 over OPC UA; every scan must match the offline run
+  python run_demo.py --model-server   the Python model as an OPC UA server, for EAE to drive (live demo)
+  python run_demo.py --eae-standin    the Python EAE stand-in against a model server (rehearsal / fallback)
+  python run_demo.py --rehearse       both in one process, in real time with --speed
+  python run_demo.py --compare-eae F  compare a recorded EAE run with the Python reference
+  python run_demo.py --port-kit       regenerate the EAE port kit (params, interfaces, nodes, data list, vectors)
+  python run_demo.py --st-check       run every scenario from the Structured Text in eae/fb (about 2 min)
+  python run_demo.py --weather FILE   replay an hourly weather record (CSV) instead of the design storm
+"""
+import argparse
+import csv
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RESULTS = ROOT / "results"
+sys.path.insert(0, str(ROOT))
+
+NEEDS = {"numpy": "numpy", "matplotlib": "matplotlib", "asyncua": "asyncua"}
+
+
+def need(*mods):
+    missing = []
+    for m in mods:
+        try:
+            __import__(m)
+        except ImportError:
+            missing.append(NEEDS[m])
+    if missing:
+        print(f"Missing Python packages: {', '.join(missing)}\n"
+              f"Install them with:\n    {Path(sys.executable).name} -m pip install -r requirements.txt\n"
+              "or run the setup script for your system (run_windows.bat / run_mac_linux.sh).")
+        sys.exit(1)
+
+
+def fmt_table(rows, cols, headers):
+    out = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
+    for r in rows:
+        out.append("| " + " | ".join(str(r[c]) for c in cols) + " |")
+    return "\n".join(out)
+
+
+SUMMARY_COLS = ["scenario", "strategy", "peak_level_m", "hours_above_limit", "min_beach_m", "hours_pp_above_amber",
+                "hours_pp_above_red", "first_alert_day", "inspections_done", "inspection_overdue_h",
+                "drawdown_breach_h", "makeup_m3", "energy_MWh", "hmi_prompts", "overpressure_trips"]
+SUMMARY_HEAD = ["scenario", "strategy", "peak level (m)", "h above 8.0 m limit", "min beach (m)",
+                "h pore pressure > amber", "h pore pressure > red", "first inspection request (day)",
+                "inspections", "h inspection overdue", "h drawdown limit exceeded", "make-up water (m³)",
+                "pump energy (MWh)", "HMI prompts", "overpressure trips"]
+HEADLINE = ["S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design"]
+
+
+def write_csv(path, log):
+    from tsf.scenarios import CSV_HEADER
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(CSV_HEADER)
+        w.writerows([tuple(round(x, 5) if isinstance(x, float) else x for x in row) for row in log[::3]])
+
+
+def cmd_weather(path):
+    need("numpy", "matplotlib")
+    from tsf.scenarios import run, STRATEGIES
+    from tsf import plots
+    RESULTS.mkdir(exist_ok=True)
+    name = "weather_" + Path(path).stem
+    rows, runs = [], {}
+    for st in STRATEGIES:
+        r, log = run("S2_extreme_storm", st, weather_csv=path)
+        r["scenario"] = name
+        rows.append(r)
+        runs[st] = log
+        write_csv(RESULTS / f"{name}__{st}.csv", log)
+        print(f"  {name:24s} {st:12s} peak {r['peak_level_m']:.2f} m   {r['hours_above_limit']:6.1f} h above limit"
+              f"   make-up {r['makeup_m3']:>7,} m3", flush=True)
+    plots.scenario_figure(name, runs, RESULTS / f"{name}.png", title=f"Weather record {Path(path).name}")
+    text = f"# Weather record {Path(path).name}\n\n" + fmt_table(rows, SUMMARY_COLS, SUMMARY_HEAD) + "\n"
+    (RESULTS / f"{name}_summary.md").write_text(text, encoding="utf-8")
+    print(f"Written {RESULTS / (name + '.png')} and {name}_summary.md")
+
+
+def cmd_run(scenarios):
+    need("numpy", "matplotlib")
+    from tsf.scenarios import run, STRATEGIES, SCENARIOS
+    from tsf import plots
+    RESULTS.mkdir(exist_ok=True)
+    scns = scenarios or list(SCENARIOS)
+    bad = [s for s in scns if s not in SCENARIOS]
+    if bad:
+        sys.exit(f"Unknown scenario {bad}. Choose from: {', '.join(SCENARIOS)}")
+    rows, t0 = [], time.time()
+    for sc in scns:
+        runs = {}
+        for st in STRATEGIES:
+            r, log = run(sc, st)
+            rows.append(r)
+            runs[st] = log
+            write_csv(RESULTS / f"{sc}__{st}.csv", log)
+            print(f"  {sc:24s} {st:12s} peak {r['peak_level_m']:.2f} m   {r['hours_above_limit']:6.1f} h above limit"
+                  f"   make-up {r['makeup_m3']:>7,} m3", flush=True)
+        plots.scenario_figure(sc, runs, RESULTS / f"{sc}.png")
+        if sc in HEADLINE:
+            plots.strengths_figure(sc, runs, {r["strategy"]: r for r in rows if r["scenario"] == sc},
+                                   RESULTS / f"strengths_{sc}.png")
+    caps = None
+    if not scenarios:
+        from tsf.analysis import all_capacities
+        from tsf.scenarios import make
+        print("  storm capacity: scaling the real 2015 storm until each strategy crosses the limit ...", flush=True)
+        caps = all_capacities()
+        real_mm = make("A1_atacama_2015", "predictive")[2].storm48_mm
+        for c in caps:
+            print(f"    {c['strategy']:12s} survives up to {c['storm_mm']} mm in 48 h", flush=True)
+        plots.capacity_figure(caps, RESULTS / "storm_capacity.png", real_mm)
+        (RESULTS / "storm_capacity.json").write_text(json.dumps(caps, indent=1))
+        plots.overview_figure(rows, RESULTS / "overview_hours_above_limit.png")
+        (RESULTS / "summary.json").write_text(json.dumps(rows, indent=1))
+        with open(RESULTS / "summary.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        (RESULTS / "summary.md").write_text(summary_md(rows, caps), encoding="utf-8")
+    print(f"\nDone in {time.time() - t0:.0f} s. Results in {RESULTS}")
+    if not scenarios:
+        print("Start with results/summary.md, results/storm_capacity.png and results/strengths_*.png")
+
+
+def summary_md(rows, caps=None):
+    from tsf.scenarios import SCENARIOS, STRATEGY_LABEL
+    g = {(r["scenario"], r["strategy"]): r for r in rows}
+    sts = ("fixed_rules", "reactive", "predictive")
+    lines = ["# Results summary", "",
+             "Generated by `python run_demo.py`. 14 simulated days per run, 5-minute scan, every strategy starts at",
+             "the same 6.0 m operating level. All numbers come from the simulator and the assumptions in",
+             "`tsf/params.py`; they are not site data.", ""]
+    if caps:
+        lines += ["## How big a storm can each strategy survive?", "",
+                  "The real March 2015 Atacama storm (A1, 105 mm in 48 h at Tierra Amarilla) scaled up, keeping its "
+                  "real timing and shape, until the pond first crosses the 8.0 m limit "
+                  "(`results/storm_capacity.png`):", ""]
+        lines += [f"- **{STRATEGY_LABEL[c['strategy']]}**: {c['storm_mm']} mm" for c in caps]
+        lines += ["", "Only the predictive strategy survives the 200 mm design storm.", ""]
+    for scn, title in (("S2_extreme_storm", "S2: 200 mm synthetic design storm"),
+                       ("A1_atacama_2015", "A1: the real March 2015 Atacama storm (105 mm)"),
+                       ("A2_atacama_2015_design", "A2: the 2015 storm's shape, scaled to the 200 mm design storm")):
+        if (scn, "predictive") not in g:
+            continue
+        lines += [f"## {title}", ""]
+        for st in sts:
+            r = g[(scn, st)]
+            alert = "no inspection alerts (no monitoring logic)" if r["first_alert_day"] is None else                 f"first inspection request on day {r['first_alert_day']}"
+            lines.append(f"- **{STRATEGY_LABEL[st]}**: peak {r['peak_level_m']} m, {r['hours_above_limit']} h above "
+                         f"the limit, {r['hours_pp_above_amber']} h / {r['hours_pp_above_red']} h with pore pressure "
+                         f"above amber / red, {alert}, {r['makeup_m3']:,} m³ make-up water, "
+                         f"{r['energy_MWh']} MWh pump energy.")
+        lines.append("")
+    lines += ["## Scenarios", ""]
+    lines += [f"- `{k}`: {v['desc']}" for k, v in SCENARIOS.items()]
+    lines += ["", "## All runs", "", fmt_table(rows, SUMMARY_COLS, SUMMARY_HEAD), "",
+              "Column notes: *h above limit* = pond level above 8.0 m, where the beach is shorter than the 60 m "
+              "minimum. *Drawdown limit exceeded* = hours where the 6 h level drop rate was more than 5 % above the "
+              "engineer's limit (0.30 m/day; 0.10 m/day with pore pressure above amber; doubled above the HH "
+              "level). *Make-up water* = water the plant had to take from outside because reclaim and the "
+              "contingency pond could not cover demand. *Pump flow travel* = total movement of the pump "
+              "setpoint; lower is smoother. Full metric list in `summary.csv`.", ""]
+    return "\n".join(lines)
+
+
+def cmd_selftest():
+    need("numpy")
+    from tsf.scenarios import run_full, run
+    from tsf.params import P
+    p = P()
+    ok = True
+
+    def check(name, cond, detail=""):
+        nonlocal ok
+        ok &= bool(cond)
+        print(f"  [{'PASS' if cond else 'FAIL'}] {name}" + (f"  ({detail})" if detail else ""))
+
+    print("Self-test")
+    # row layout: plant.LOG_HEADER (0-14) + mode, approval_pending, alarms, insp_score, insp_band
+    Q, QSET, DEM, PDIS, NRUN, MODE, ALM, BAND = 5, 6, 7, 12, 14, 15, 17, 19
+    for st in ("fixed_rules", "reactive", "predictive"):
+        r, rows, pl, site = run_full("S2_extreme_storm", st)
+        err = (pl.V - pl.V0) - (pl.slurry_in + pl.runoff_in - pl.evap - pl.seeped - pl.pumped - pl.spill)
+        check(f"pond water balance closes ({st})", abs(err) < 1.0, f"error {err:.3f} m3")
+        err2 = (pl.tank - pl.tank0) - (pl.to_tank + pl.cp_returned + pl.makeup - pl.draw - pl.tank_over)
+        check(f"plant tank balance closes ({st})", abs(err2) < 1.0, f"error {err2:.3f} m3")
+        err3 = (pl.cp - pl.cp0) - (pl.to_cp - pl.cp_returned - pl.cp_spill)
+        check(f"contingency pond balance closes ({st})", abs(err3) < 1.0, f"error {err3:.3f} m3")
+        err4 = pl.demand_total - (pl.draw + pl.shortfall)
+        check(f"plant water supplied + shortfall = demand ({st})", abs(err4) < 1.0, f"error {err4:.3f} m3")
+    r, rows, pl, site = run_full("S2_extreme_storm", "predictive")
+    hh = [x for x in rows if x[MODE] == "HH"]
+    check("HH interlock runs the pump station at full capacity", hh and all(x[Q] >= 2.0 - 1e-9 for x in hh),
+          f"{len(hh)} scans")
+    check("no drawdown-limit breach in S2 (predictive)", r["drawdown_breach_h"] == 0)
+    check("no overtopping in S2 (predictive)", r["overtopping_m3"] == 0)
+    check("pre-storm alert: inspection requested before the storm (S2 predictive)",
+          r["first_alert_day"] is not None and r["first_alert_day"] < 6.0, f"first alert day {r['first_alert_day']}")
+    check("no overdue inspections with a responsive operator (S2 predictive)", r["inspection_overdue_h"] == 0)
+    r, rows, pl, site = run_full("S10_operator_rejects", "predictive")
+    # allowed above the band only while the setpoint ramp limiter is still coming down to it
+    over = [x for prev, x in zip(rows, rows[1:]) if x[MODE] == "PREDICTIVE" and "PP_RED" not in x[ALM]
+            and x[QSET] > max(x[DEM] + p.approve_band, prev[QSET] - p.ramp_down) + 1e-6]
+    check("rejected recommendations are never applied above the normal band", not over, f"{len(over)} scans over")
+    check("operator rejections recorded", r["rejections"] > 0, f"{r['rejections']} rejections")
+    r, rows, pl, site = run_full("S5_level_sensor_frozen", "predictive")
+    t_det = next((t for t, a in site.ctl.events if a == "L1_FROZEN"), None)
+    check("frozen level transmitter detected within 2.5 h", t_det is not None and t_det - 5.5 * 86400 <= 2.5 * 3600,
+          f"after {(t_det - 5.5 * 86400) / 3600:.1f} h" if t_det else "not detected")
+    r, rows, pl, site = run_full("S6_level_signal_lost", "predictive")
+    check("SAFE mode on loss of both level signals", r["safe_mode_h"] > 0, f"{r['safe_mode_h']} h")
+    check("SAFE-mode level estimate within 0.15 m after 6.5 days", abs(site.h_last - pl.h) < 0.15,
+          f"estimate {site.h_last:.2f} m, true {pl.h:.2f} m")
+    r, rows, pl, site = run_full("S8_optimizer_outage", "predictive")
+    t_fb = next((x[0] for x in rows if x[MODE] == "FALLBACK"), None)
+    check("watchdog falls back to level control within 2.1 h of optimizer loss",
+          t_fb is not None and (t_fb - 5.0) * 24 <= 2.1, f"after {(t_fb - 5.0) * 24:.1f} h" if t_fb else "never")
+    r, rows, pl, site = run_full("S7_pump_trip", "predictive")
+    after = [x for x in rows if x[0] > 6.21 and x[MODE] == "HH"]
+    check("standby pump takes over after a trip (full capacity in HH)", after and max(x[Q] for x in after) >= 1.999,
+          f"max flow after trip {max(x[Q] for x in after):.2f} m3/s" if after else "no HH after trip")
+    r, rows, pl, site = run_full("S12_two_pumps_trip", "predictive")
+    check("two trips leave one pump: flow never above 1 pump", max(x[Q] for x in rows if x[0] > 6.21) <= 1.0 + 1e-9)
+    r, rows, pl, site = run_full("S13_valve_closed", "predictive")
+    trips = [i for i, x in enumerate(rows[:-1]) if x[PDIS] > p.p_trip_kpa]
+    check("overpressure trip stops the pumps on the next scan", trips and all(rows[i + 1][NRUN] == 0 for i in trips),
+          f"{len(trips)} trips")
+    check("make-up valve keeps the plant supplied while pumps are tripped", r["plant_shortfall_m3"] == 0 and r["makeup_m3"] > 0,
+          f"make-up {r['makeup_m3']} m3, shortfall {r['plant_shortfall_m3']} m3")
+    r, rows, pl, site = run_full("S14_earthquake", "predictive")
+    i_eq = next(i for i, x in enumerate(rows) if x[0] >= 8.0)
+    check("earthquake forces a Red inspection request immediately", rows[i_eq + 1][BAND] == 3)
+    check("inspection done within 1 h of the earthquake", r["earthquake_to_inspection_h"] is not None
+          and r["earthquake_to_inspection_h"] <= 1.0, f"{r['earthquake_to_inspection_h']} h")
+    r, rows, pl, site = run_full("S9_operator_slow", "predictive")
+    check("a slow operator shows up as overdue inspections", r["inspection_overdue_h"] > 0,
+          f"{r['inspection_overdue_h']} h overdue")
+    a, _ = run("S2_extreme_storm", "predictive")
+    b, _ = run("S2_extreme_storm", "predictive")
+    check("runs are deterministic", a == b)
+    from tsf import st_runtime
+    for scn in ("S2_extreme_storm", "S6_level_signal_lost", "S13_valve_closed", "S14_earthquake"):
+        r_py, rows_py = run(scn, "predictive")
+        r_st, rows_st, _, _ = run_full(scn, "predictive", fb_factory=st_runtime.factory)
+        check(f"Structured Text in eae/fb reproduces the reference on every scan ({scn})", rows_st == rows_py)
+    import random
+    from tsf.eae_fbs import ALARM_BITS
+    pack = st_runtime.factory("AlarmPack", p)
+    rnd = random.Random(5)
+    good = True
+    for _ in range(200):
+        flags = [rnd.random() < 0.3 for _ in ALARM_BITS]
+        for i, x in enumerate(flags):
+            setattr(pack, f"A{i}", x)
+        pack.MODE, pack.HH = rnd.randint(0, 3), rnd.random() < 0.5
+        pack.run()
+        good &= pack.WORD == sum(1 << i for i, x in enumerate(flags) if x)
+        good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
+    check("AlarmPack.st packs the alarm word and display mode like the reference", good)
+    print("ALL PASS" if ok else "SOME CHECKS FAILED")
+    return ok
+
+
+def cmd_sensitivity():
+    need("numpy")
+    from tsf.scenarios import run, STRATEGIES
+    rows = []
+    for h in (5.5, 6.0, 6.5):
+        for sc in ("S2_extreme_storm", "S11_dry_baseline"):
+            for st in STRATEGIES:
+                r, _ = run(sc, st, overrides=dict(h_op=h))
+                r["operating_level_m"] = h
+                rows.append(r)
+                print(f"  h_op {h} {sc:18s} {st:12s} peak {r['peak_level_m']:.2f} m  {r['hours_above_limit']:6.1f} h"
+                      f"  make-up {r['makeup_m3']:>7,} m3  storage change {r['storage_change_m3']:>10,} m3")
+    RESULTS.mkdir(exist_ok=True)
+    cols = ["operating_level_m", "scenario", "strategy", "peak_level_m", "hours_above_limit", "makeup_m3",
+            "storage_change_m3"]
+    txt = ("# Sensitivity to the normal operating level\n\nEvery strategy starts at and holds the same level.\n\n"
+           + fmt_table(rows, cols, ["operating level (m)", "scenario", "strategy", "peak level (m)",
+                                    "h above limit", "make-up water (m³)", "change in stored water (m³)"]) + "\n")
+    (RESULTS / "sensitivity.md").write_text(txt, encoding="utf-8")
+    print(f"Written {RESULTS / 'sensitivity.md'}")
+
+
+def cmd_opcua_check(scn, days):
+    need("numpy", "asyncua")
+    from tsf.opcua_link import check
+    from tsf.scenarios import run
+    print(f"Running {scn} for {days:g} days over OPC UA: the Python model is the server, the Python EAE stand-in "
+          "is the client (the same calls EAE makes)...")
+    t0 = time.time()
+    r, rows = check(scn, "predictive", days=days)
+    o, rows_o = run(scn, "predictive", days=days)
+    same = rows == rows_o
+    print(f"{len(rows)} scans in {time.time() - t0:.0f} s. Peak level {r['peak_level_m']} m, "
+          f"{r['hours_above_limit']} h above limit.")
+    print("Every scan matches the offline run exactly." if same else "DIFFERS from the offline run.")
+    return same
+
+
+def cmd_model_server(a):
+    need("numpy", "asyncua")
+    from tsf.opcua_link import serve
+    serve(a.live_scenario, a.record, a.port, a.days_override, str(RESULTS / f"eae_run_{a.live_scenario}.csv"))
+
+
+def cmd_standin(a, rehearse):
+    need("numpy", "asyncua")
+    from tsf.opcua_link import standin
+    out = str(RESULTS / f"eae_run_{a.live_scenario}_rehearsal.csv") if rehearse else None
+    standin(a.live_scenario, a.record, a.url, a.speed, a.days_override, a.port if rehearse else None, out)
+
+
+def cmd_port_kit():
+    need("numpy")
+    from tsf import portkit
+    t0 = time.time()
+    ok = portkit.build()
+    print(f"Port kit written to {ROOT / 'eae'} in {time.time() - t0:.0f} s "
+          f"(DataReplay blocks {'verified' if ok else 'DID NOT VERIFY'}).")
+    return ok
+
+
+def cmd_st_check():
+    need("numpy")
+    from tsf import st_runtime
+    from tsf.scenarios import run, run_full, SCENARIOS
+    bad = 0
+    for scn in SCENARIOS:
+        for st in ("reactive", "predictive"):
+            r_py, rows_py = run(scn, st)
+            r_st, rows_st, _, _ = run_full(scn, st, fb_factory=st_runtime.factory)
+            same = rows_st == rows_py and r_st == r_py
+            bad += not same
+            print(f"  {'same' if same else 'DIFFERENT'}  {scn:24s} {st}", flush=True)
+    print("All runs driven by eae/fb/*.st match the Python reference exactly." if not bad
+          else f"{bad} runs differ.")
+    return not bad
+
+
+def cmd_compare(a):
+    need("numpy")
+    from tsf.opcua_link import compare
+    return compare(a.compare_eae, a.live_scenario, a.record, a.operator_delay_h)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("scenarios", nargs="*", help="scenario names (default: all)")
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--sensitivity", action="store_true")
+    ap.add_argument("--opcua-check", action="store_true", help="S2 over OPC UA must match the offline run")
+    ap.add_argument("--model-server", action="store_true", help="start the Python model as an OPC UA server for EAE")
+    ap.add_argument("--eae-standin", action="store_true", help="run the Python EAE stand-in against a model server")
+    ap.add_argument("--rehearse", action="store_true", help="model server + EAE stand-in in one process, in real time")
+    ap.add_argument("--compare-eae", metavar="CSV", help="compare a recorded EAE run with the Python reference")
+    ap.add_argument("--operator-delay-h", type=float, default=None,
+                    help="compare: reference operator response time (0 = EAE with APPROVE wired TRUE)")
+    ap.add_argument("--port-kit", action="store_true", help="regenerate the EAE port kit files in eae/")
+    ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
+    ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
+    ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
+    ap.add_argument("--url", default="opc.tcp://127.0.0.1:48410/ossara/model", help="model server for --eae-standin")
+    ap.add_argument("--speed", type=float, default=None,
+                    help="live modes: simulated seconds per real second (e.g. 1200 = 1 day in 72 s)")
+    ap.add_argument("--port", type=int, default=48410)
+    ap.add_argument("--days", dest="days_override", type=float, default=None, help="live modes: run length in days")
+    ap.add_argument("--weather", metavar="CSV", help="hourly record: hour, rain_mm_h[, evap_mm_d]")
+    a = ap.parse_args()
+    os.chdir(ROOT)
+    if a.selftest:
+        sys.exit(0 if cmd_selftest() else 1)
+    if a.sensitivity:
+        return cmd_sensitivity()
+    if a.opcua_check:
+        sys.exit(0 if cmd_opcua_check(a.live_scenario, a.days_override or 14) else 1)
+    if a.model_server:
+        return cmd_model_server(a)
+    if a.eae_standin or a.rehearse:
+        return cmd_standin(a, a.rehearse)
+    if a.compare_eae:
+        sys.exit(0 if cmd_compare(a) else 1)
+    if a.port_kit:
+        sys.exit(0 if cmd_port_kit() else 1)
+    if a.st_check:
+        sys.exit(0 if cmd_st_check() else 1)
+    if a.weather:
+        return cmd_weather(a.weather)
+    cmd_run(a.scenarios)
+
+
+if __name__ == "__main__":
+    main()

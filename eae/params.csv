@@ -1,0 +1,108 @@
+parameter,value,unit / meaning,set by
+DT,300.0,"s, scan cycle of controller and simulator (5 min)",control design
+A0,300000.0,m2 pond area at h = 0,site design / equipment data
+A1,50000.0,m2 of extra area per m of level,site design / equipment data
+CREST,10.0,m dam crest (pond datum),site design / equipment data
+CATCH,12000000.0,m2 catchment draining to the pond,site design / equipment data
+RUNOFF,0.6,runoff coefficient during storms,site design / equipment data
+H_OP,6.0,m normal operating level = start level = level-control setpoint,engineer of record
+SLURRY_Q,0.95,net water to pond with the tailings (after water locked in voids),site design / equipment data
+SEEP_LOSS,0.02,loss to ground,site design / equipment data
+EVAP_MM_D,6.0,"mean pan evaporation, mm/day",site design / equipment data
+PAN_K,0.7,pan-to-lake factor,site design / equipment data
+DEMAND_MEAN,0.95,plant process-water demand,site design / equipment data
+N_PUMPS,3,,site design / equipment data
+N_DUTY,2,,site design / equipment data
+PUMP_CAP,1.0,m3/s each at full speed,site design / equipment data
+PUMP_MIN_SPEED,0.3,fraction of full speed (VFD minimum),site design / equipment data
+Q_START,0.15,m3/s station setpoint at which the lead pump starts,control design
+Q_STOP,0.1,m3/s ... and stops (hysteresis),control design
+LAG_START,0.98,x pump_cap: second pump starts above this setpoint,control design
+LAG_STOP,0.85,x pump_cap: second pump stops below this setpoint,control design
+STATIC_KPA,785.0,kPa discharge pressure from 80 m static head,site design / equipment data
+FRICTION_K,49.0,kPa per (m3/s)^2 of station flow (about 20 m friction at 2 m3/s),site design / equipment data
+SHUTOFF_KPA,1250.0,kPa against a closed discharge valve (dead-head),site design / equipment data
+P_TRIP_KPA,1100.0,kPa overpressure trip (latched until reset on the HMI),site design / equipment data
+H_MIN,2.0,m pump suction floor (dry-run),site design / equipment data
+RAMP_UP,0.05,"m3/s per scan, setpoint ramp limit up (0.6 m3/s per hour)",control design
+RAMP_DOWN,0.05,"m3/s per scan, setpoint ramp limit down (interlocks can cut faster)",control design
+PUMP_HEAD_M,80.0,"total head pond -> plant, for energy",site design / equipment data
+PUMP_EFF,0.75,,site design / equipment data
+CP_CAP,1000000.0,m3 capacity,site design / equipment data
+CP_INIT,0.0,"m3 at start (empty, so make-up water use is visible)",control design
+CP_HIGH,0.95,fraction full at which EAE blocks transfers,engineer of record
+CP_RETURN_MAX,0.5,m3/s max return flow to the plant water tank,site design / equipment data
+CP_RETURN_BELOW,0.7,tank fraction below which the contingency pond starts returning water,site design / equipment data
+TANK_CAP,20000.0,m3 (about 6 h of demand),site design / equipment data
+TANK_INIT,0.6,fraction full at start,site design / equipment data
+TANK_DIVERT,0.9,"above this fraction, reclaim beyond demand is diverted to the contingency pond",site design / equipment data
+TANK_SP,0.5,"make-up valve PI setpoint (fraction full), below the pond-return threshold",site design / equipment data
+MAKEUP_MAX,1.2,m3/s with the make-up valve fully open,site design / equipment data
+MAKEUP_KP,4.0,PI gain (valve fraction per tank fraction),site design / equipment data
+MAKEUP_TI_S,7200.0,PI integral time,site design / equipment data
+MIN_FREE,1.5,m minimum freeboard,engineer of record
+MIN_BEACH,60.0,m minimum beach length,engineer of record
+BEACH0,220.0,m beach length at h = 0,site design / equipment data
+BEACH_K,20.0,m of beach lost per m of level,site design / equipment data
+MAX_DD,0.3,m/day max drawdown rate,engineer of record
+MAX_DD_AMBER,0.1,m/day max drawdown rate when pore pressure above amber,engineer of record
+RU_AMBER,0.85,pore-pressure trigger levels (ratio to reference),engineer of record
+RU_RED,0.95,,engineer of record
+RU_HYST,0.02,deadband on the trigger levels,engineer of record
+H_HH,7.7,m very-high-level interlock (trip),engineer of record
+H_HH_RESET,7.6,m interlock reset (deadband stops chattering on sensor noise),engineer of record
+H_ALARM,7.5,m high-level alarm (operator action in the fixed-rules baseline),engineer of record
+KP,0.55,wall piezometers PP1/PP2: kPa per (9.81 x m of pond level),site design / equipment data
+TAU_PP_H,36.0,wall response time,site design / equipment data
+K_INF,0.011,kPa per mm of recent rain infiltrating the beach (~ +0.05 ru for 200 mm),site design / equipment data
+TAU_INF_H,48.0,infiltration store decay time,site design / equipment data
+KP_FOUND,0.4,foundation piezometer PP3,site design / equipment data
+TAU_FOUND_H,240.0,foundation response time (10 days),site design / equipment data
+EQ_KPA_PER_G,20.0,excess pore pressure per g of peak ground acceleration,site design / equipment data
+TAU_EQ_H,24.0,decay of earthquake excess pore pressure,site design / equipment data
+W_PP_LEVEL,25.0,"points at ru >= ru_red, 0 at ru <= insp_ru0",engineer of record
+INSP_RU0,0.75,,engineer of record
+W_PP_TREND,20.0,"points at a 24 h rise >= insp_trend_hi (ru per day), 0 at <= insp_trend_lo",engineer of record
+INSP_TREND_LO,0.005,,engineer of record
+INSP_TREND_HI,0.05,,engineer of record
+W_BEACH,20.0,"points at the minimum beach, 0 at the design beach",engineer of record
+BEACH_DESIGN,100.0,m (beach at the 6.0 m operating level),engineer of record
+W_RAIN,10.0,"points at >= insp_rain_hi mm in 72 h, 0 at <= insp_rain_lo",engineer of record
+INSP_RAIN_LO,10.0,,engineer of record
+INSP_RAIN_HI,100.0,,engineer of record
+W_LOADING,10.0,up to 5 as drawdown nears its limit (50-100 %) + 5 if the level was above its limit in 24 h,engineer of record
+W_HEALTH,15.0,"15 level lost, 8 piezometers lost, 5 one level transmitter faulty",engineer of record
+W_FORECAST,10.0,points at >= insp_fc_hi mm of forecast rain in the next 72 h (from the optimizer),engineer of record
+INSP_FC_LO,20.0,,engineer of record
+INSP_FC_HI,100.0,,engineer of record
+EQ_PGA_G,0.05,g: an earthquake above this forces Red until the next inspection,engineer of record
+BAND_YELLOW,25.0,,engineer of record
+BAND_ORANGE,50.0,,engineer of record
+BAND_RED,75.0,,engineer of record
+BAND_HYST,5.0,a band steps down only when the score is this far below its threshold ...,engineer of record
+BAND_OFF_DELAY_S,21600.0,... for 6 h (escalation is immediate),engineer of record
+INSP_GREEN_H,168.0,required inspection interval per band (hours),engineer of record
+INSP_YELLOW_H,24.0,,engineer of record
+INSP_ORANGE_H,12.0,,engineer of record
+INSP_RED_H,1.0,first inspection after escalating to Red,engineer of record
+INSP_RED_REPEAT_H,6.0,then repeat every 6 h while Red (continuous surveillance in between),engineer of record
+LVL_LO,0.0,m level transmitter valid range,control design
+LVL_HI,11.0,,control design
+LVL_SPIKE_M,0.3,m largest believable change in one scan,control design
+LVL_FROZEN_TOL,0.0001,m: a 2 h window (24 scans) varying less than this is a frozen transmitter,control design
+LVL_DISAGREE_M,0.25,m: transmitters further apart than this disagree (use the higher),control design
+INFLOW_WINDOW_S,43200.0,12 h least-squares window (144 scans),control design
+INFLOW_MIN_S,10800.0,3 h of data before the estimate is valid,control design
+INFLOW_TAU_S,14400.0,4 h low-pass on the inflow estimate,control design
+LC_TAU_S,1800.0,level-control filter time constant,control design
+LC_GAIN,0.5,m3/s per m of level error,control design
+WATCHDOG_S,7200.0,optimizer recommendation older than this = stale,control design
+APPROVE_HOLD_S,21600.0,approval expiry / re-ask after rejection,control design
+DD_MARGIN,0.85,drawdown ceiling uses this fraction of the limit,engineer of record
+DD_ENGAGE,0.25,ceiling applies once the pond falls faster than this fraction of the limit,engineer of record
+DRY_MARGIN_M,0.3,dry-run stop at h_min + this,engineer of record
+APPROVE_BAND,0.15,m3/s above demand that EAE applies without operator approval,control design
+OPERATOR_DELAY_H,0.5,default time for the operator to answer an HMI prompt,control design
+PP_REF,43.16400000000001,"kPa, wall piezometer reference pressure = 9.81 x KP x H_MAX",derived
+PP_REF_FOUND,31.392000000000003,"kPa, foundation reference = 9.81 x KP_FOUND x H_MAX",derived
+H_MAX,8.0,"m, level limit = min(crest - min_free, (beach0 - min_beach) / beach_k)",derived

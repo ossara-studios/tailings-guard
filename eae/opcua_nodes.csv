@@ -1,0 +1,58 @@
+node id (ns = index of urn:ossara:tsf),type,EAE direction,EAE pin / use
+ns=2;s=Model.Out.SimTime,Double,OPCUA_READ,"InflowEstimator.T, Watchdog.T, ApprovalGate.T, PumpStation.T, InspectionScheduler.T"
+ns=2;s=Model.Out.L1,Double,OPCUA_READ,TSF_WaterControl.L1 (LevelSensorCheck V1.X)
+ns=2;s=Model.Out.L2,Double,OPCUA_READ,TSF_WaterControl.L2 (V2.X)
+ns=2;s=Model.Out.PP1,Double,OPCUA_READ,TSF_WaterControl.PP1
+ns=2;s=Model.Out.PP2,Double,OPCUA_READ,TSF_WaterControl.PP2
+ns=2;s=Model.Out.PP3,Double,OPCUA_READ,InspectionScheduler.PP3
+ns=2;s=Model.Out.Qpump,Double,OPCUA_READ,"SafeModeEstimator.QPUMP, InflowEstimator.QPUMP"
+ns=2;s=Model.Out.P_disch,Double,OPCUA_READ,PumpStation.P_DISCH
+ns=2;s=Model.Out.PGA,Double,OPCUA_READ,InspectionScheduler.PGA
+ns=2;s=Model.Out.TankFrac,Double,OPCUA_READ,MakeupValveControl.TANK
+ns=2;s=Model.Out.CPFrac,Double,OPCUA_READ,ContingencyPondGuard.CP_FRAC
+ns=2;s=Model.Out.L1_OK,Boolean,OPCUA_READ,TSF_WaterControl.L1_OK (V1.QUALITY_OK)
+ns=2;s=Model.Out.L2_OK,Boolean,OPCUA_READ,TSF_WaterControl.L2_OK (V2.QUALITY_OK)
+ns=2;s=Model.Out.PP1_OK,Boolean,OPCUA_READ,TSF_WaterControl.PP1_OK
+ns=2;s=Model.Out.PP2_OK,Boolean,OPCUA_READ,TSF_WaterControl.PP2_OK
+ns=2;s=Model.Out.PP3_OK,Boolean,OPCUA_READ,InspectionScheduler.PP3_OK
+ns=2;s=Model.Out.Run1,Boolean,OPCUA_READ,PumpStation.RUN_FB1
+ns=2;s=Model.Out.Run2,Boolean,OPCUA_READ,PumpStation.RUN_FB2
+ns=2;s=Model.Out.Run3,Boolean,OPCUA_READ,PumpStation.RUN_FB3
+ns=2;s=Model.Out.Avail1,Boolean,OPCUA_READ,PumpStation.AVAIL1
+ns=2;s=Model.Out.Avail2,Boolean,OPCUA_READ,PumpStation.AVAIL2
+ns=2;s=Model.Out.Avail3,Boolean,OPCUA_READ,PumpStation.AVAIL3
+ns=2;s=Model.Rec.T,Double,OPCUA_READ,TSF_WaterControl.REC_T (-1E18 until the first recommendation; REC_VALID wired TRUE)
+ns=2;s=Model.Rec.Q,Double,OPCUA_READ,TSF_WaterControl.REC_Q
+ns=2;s=Model.Rec.Emergency,Boolean,OPCUA_READ,HMI display
+ns=2;s=Model.Rec.Infeasible,Boolean,OPCUA_READ,TSF_WaterControl.REC_INFEASIBLE
+ns=2;s=Model.Rec.P90,Double,OPCUA_READ,"HMI display (p90 peak level of the plan, m)"
+ns=2;s=Model.Rec.FcRain72,Double,OPCUA_READ,InspectionScheduler.FC_RAIN72 (used only while FC_FRESH = Watchdog.FRESH)
+ns=2;s=Model.In.Step,Double,OPCUA_WRITE,DataReplay.STEP
+ns=2;s=Model.In.Rain,Double,OPCUA_WRITE,DataReplay.RAIN
+ns=2;s=Model.In.Evap,Double,OPCUA_WRITE,DataReplay.EVAP
+ns=2;s=Model.In.Demand,Double,OPCUA_WRITE,DataReplay.DEMAND
+ns=2;s=Model.In.Slurry,Double,OPCUA_WRITE,DataReplay.SLURRY
+ns=2;s=Model.In.Run1,Boolean,OPCUA_WRITE,PumpStation.RUN1
+ns=2;s=Model.In.Run2,Boolean,OPCUA_WRITE,PumpStation.RUN2
+ns=2;s=Model.In.Run3,Boolean,OPCUA_WRITE,PumpStation.RUN3
+ns=2;s=Model.In.Speed1,Double,OPCUA_WRITE,PumpStation.SPEED1
+ns=2;s=Model.In.Speed2,Double,OPCUA_WRITE,PumpStation.SPEED2
+ns=2;s=Model.In.Speed3,Double,OPCUA_WRITE,PumpStation.SPEED3
+ns=2;s=Model.In.Makeup,Double,OPCUA_WRITE,MakeupValveControl.POS
+ns=2;s=Model.In.QSet,Double,OPCUA_WRITE,PumpInterlocks.Q_OUT
+ns=2;s=Model.In.EAELevel,Double,OPCUA_WRITE,SafeModeEstimator.H
+ns=2;s=Model.In.EAECap,Double,OPCUA_WRITE,PumpStation.CAP
+ns=2;s=Model.In.Mode,Double,OPCUA_WRITE,TSF_WaterControl.DISPLAY_MODE (AlarmPack)
+ns=2;s=Model.In.AlarmWord,Double,OPCUA_WRITE,TSF_WaterControl.ALARMS (AlarmPack)
+ns=2;s=Model.In.InspScore,Double,OPCUA_WRITE,InspectionScheduler.SCORE
+ns=2;s=Model.In.InspBand,Double,OPCUA_WRITE,InspectionScheduler.BAND
+ns=2;s=Model.Fault.PumpTrip,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Fault.L1Freeze,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Fault.LevelsLost,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Fault.ValveClosed,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Fault.Earthquake,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Fault.KillOptimizer,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
+ns=2;s=Model.Info.Scenario,String,OPCUA_READ (diagnostics),presenter / diagnostics
+ns=2;s=Model.Info.Steps,Double,OPCUA_READ (diagnostics),presenter / diagnostics
+ns=2;s=Model.Info.DataMismatch,Double,OPCUA_READ (diagnostics),presenter / diagnostics
+ns=2;s=Model.Step,Method,OPCUA_CALL (object ns=2;s=Model),call once per scan after writing Model.In.*

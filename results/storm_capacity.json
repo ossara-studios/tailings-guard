@@ -1,0 +1,23 @@
+[
+ {
+  "strategy": "fixed_rules",
+  "scale": 1.648,
+  "storm_mm": 173,
+  "capped": false,
+  "real_storm_mm": 104.8
+ },
+ {
+  "strategy": "reactive",
+  "scale": 1.696,
+  "storm_mm": 178,
+  "capped": false,
+  "real_storm_mm": 104.8
+ },
+ {
+  "strategy": "predictive",
+  "scale": 2.1,
+  "storm_mm": 220,
+  "capped": false,
+  "real_storm_mm": 104.8
+ }
+]
