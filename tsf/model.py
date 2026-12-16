@@ -3,7 +3,8 @@
 One call per EAE scan:  sensors, rec = model.step(cmd, ext, eae)
   cmd : EAE's commands (pump run/speed, make-up valve, reclaim setpoint for the log)
   ext : this step's exogenous inputs from EAE's data list (rain, evaporation, demand, tailings water)
-  eae : values EAE passes to the IT layer (validated level, available pump capacity)
+  eae : values EAE passes to the IT layer (validated level, available outlet capacity, and outside operation
+        the life stage's level target and maximum operating level)
 returns the instrument readings for the next scan and the latest optimizer recommendation.
 
 The OPC UA server (opcua_link.py) exposes exactly this call as the Model.Step method, so an EAE run against
@@ -14,16 +15,16 @@ from .optimizer import Optimizer
 
 
 class Model:
-    def __init__(self, p, wx, faults=None, fc_mode="normal", use_optimizer=True, opt_dead=None):
+    def __init__(self, p, wx, faults=None, fc_mode="normal", use_optimizer=True, opt_dead=None, h0=None, cp0=None):
         self.p, self.wx, self.fc_mode = p, wx, fc_mode
-        self.plant = Plant(p, faults or Faults())
+        self.plant = Plant(p, faults or Faults(), h0=h0, phase0=wx.ext(0.0).get("phase", 0), cp0=cp0)
         self.opt = Optimizer(p) if use_optimizer else None
         self.opt_dead = opt_dead if opt_dead is not None else 1e18
         self.optimizer_killed = False
         self.rec = None
         self.last_opt = -1e18
         self.data_mismatch = 0                      # EAE's data list differs from the model's copy
-        self._optimize(dict(level=p.h_op, cap=p.n_duty * p.pump_cap))
+        self._optimize(dict(level=self.plant.h, cap=p.n_duty * p.pump_cap))
         self.s = self.plant.sensors()               # instrument readings are taken once per step
 
     def sensors(self):
@@ -34,7 +35,14 @@ class Model:
         if self.opt is None or self.optimizer_killed or t >= self.opt_dead or t - self.last_opt < 3600:
             return
         s = dict(t=t, demand=self.wx.demand(t), pump_cap=eae["cap"], cp_frac=self.plant.cp / self.p.cp_cap)
-        self.rec = self.opt.recommend(s, eae["level"], self.wx.forecast(t, 72, self.fc_mode), self.p.evap_mm_d)
+        fc = self.wx.forecast(t, 72, self.fc_mode)
+        if eae.get("phase", 0) == 0:
+            self.rec = self.opt.recommend(s, eae["level"], fc, self.p.evap_mm_d)
+        elif eae.get("opt_on", True):
+            self.rec = self.opt.recommend(s, eae["level"], fc, self.p.evap_mm_d, slurry=0.0, h_sp=eae["h_sp"],
+                                          mol=eae["mol"], q_ff=eae.get("q_ff", 0.0))
+        else:
+            return
         self.last_opt = t
 
     def step(self, cmd, ext, eae):

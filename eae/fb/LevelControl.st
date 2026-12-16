@@ -1,10 +1,13 @@
 FUNCTION_BLOCK LevelControl
 (* Filtered level (first-order, LC_TAU_S) and the conventional proportional level-control flow request:
-   Q = demand + LC_GAIN x (filtered level - operating level).
+   Q = demand + planned flow + LC_GAIN x (filtered level - level target). The target H_SP and the planned flow
+   Q_FF (closure dewatering) come from LifecycleManager; in operation H_SP = H_OP and Q_FF = 0.
    Events: INIT -> ALGORITHM INIT -> INITO;  REQ -> ALGORITHM REQ -> CNF *)
 VAR_INPUT
     H : LREAL;                  (* m, from SafeModeEstimator *)
     DEMAND : LREAL;             (* m3/s, plant demand (data list) *)
+    H_SP : LREAL := 6.0;        (* m, level target, LifecycleManager.H_SP *)
+    Q_FF : LREAL;               (* m3/s, planned dewatering flow, LifecycleManager.Q_FF *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
     DT : LREAL := 300.0;
@@ -23,7 +26,7 @@ END_ALGORITHM
 
 ALGORITHM REQ
 H_FILT := H_FILT + (H - H_FILT) * DT / (LC_TAU_S + DT);
-Q := DEMAND + LC_GAIN * (H_FILT - H_OP);
+Q := DEMAND + Q_FF + LC_GAIN * (H_FILT - H_SP);
 END_ALGORITHM
 
 END_FUNCTION_BLOCK

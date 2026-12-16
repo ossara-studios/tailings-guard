@@ -1,6 +1,13 @@
 """OPC UA address space of the Python model (no asyncua needed to read it).
 Folders under the object Model: In (EAE writes), Out (instruments), Rec (optimizer), Fault (presenter buttons),
-Info (diagnostics). Types are OPC UA built-in type names."""
+Info (diagnostics). Types are OPC UA built-in type names.
+
+EAE's OPCUA_READ / OPCUA_WRITE take at most 32 nodes each, so the nodes come in groups:
+  read 1  : OUT (22) + REC (6)           water control instruments and the optimizer recommendation
+  read 2  : OUT2 (19)                    life-stage equipment instruments (spigots, decant, seepage, treatment)
+  write 1 : IN (22)                      data list row, reclaim pump and valve commands, EAE status
+  write 2 : IN2 (17)                     life stage, spigot / decant / sump / treatment commands, EAE status
+"""
 N_PUMPS = 3
 
 OUT = [("SimTime", "Double"), ("L1", "Double"), ("L2", "Double"), ("PP1", "Double"), ("PP2", "Double"),
@@ -19,6 +26,22 @@ IN = [("Step", "Double"), ("Rain", "Double"), ("Evap", "Double"), ("Demand", "Do
      [(f"Run{i + 1}", "Boolean") for i in range(N_PUMPS)] + [(f"Speed{i + 1}", "Double") for i in range(N_PUMPS)] + \
      [("Makeup", "Double"), ("QSet", "Double"), ("EAELevel", "Double"), ("EAECap", "Double"),
       ("Mode", "Double"), ("AlarmWord", "Double"), ("InspScore", "Double"), ("InspBand", "Double")]
+OUT2 = [("SeepFlow", "Double"), ("Turb", "Double"), ("SumpFrac", "Double"), ("DecFlow", "Double"),
+        ("DecPos", "Double"), ("BeachSurvey", "Double"), ("TreatFlow", "Double"), ("TreatedToday", "Double"),
+        ("SpillFlow", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("SumpAvail1", "Boolean"),
+        ("SumpAvail2", "Boolean"), ("SpigFB1", "Boolean"), ("SpigFB2", "Boolean"), ("SpigFB3", "Boolean"),
+        ("SpigFB4", "Boolean"), ("Phase", "Double"), ("SlurryOn", "Boolean")]
+OUT2_KEY = dict(SeepFlow="SEEP_FLOW", Turb="TURB", SumpFrac="SUMP_FRAC", DecFlow="DEC_FLOW", DecPos="DEC_POS",
+                BeachSurvey="BEACH_SURVEY", TreatFlow="TREAT_FLOW", TreatedToday="TREATED_TODAY",
+                SpillFlow="SPILL_FLOW", SumpRun1="SUMP_RUN1", SumpRun2="SUMP_RUN2", SumpAvail1="SUMP_AVAIL1",
+                SumpAvail2="SUMP_AVAIL2", SpigFB1="SPIG_FB1", SpigFB2="SPIG_FB2", SpigFB3="SPIG_FB3",
+                SpigFB4="SPIG_FB4", Phase="PHASE_NOW", SlurryOn="SLURRY_ON")
+IN2 = [("Phase", "Double"), ("Spig1", "Boolean"), ("Spig2", "Boolean"), ("Spig3", "Boolean"), ("Spig4", "Boolean"),
+       ("DecPos", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("TreatPos", "Double"),
+       ("EAEPhase", "Double"), ("EAEHsp", "Double"), ("EAEMol", "Double"), ("EAEQff", "Double"),
+       ("EAEOptOn", "Boolean"), ("AlarmWord2", "Double"), ("StatusWord", "Double"), ("EventCount", "Double")]
 FAULT = [("PumpTrip", "Boolean"), ("L1Freeze", "Boolean"), ("LevelsLost", "Boolean"), ("ValveClosed", "Boolean"),
-         ("Earthquake", "Boolean"), ("KillOptimizer", "Boolean")]
+         ("Earthquake", "Boolean"), ("KillOptimizer", "Boolean"), ("SpigotBlock", "Boolean"),
+         ("SumpPumpFail", "Boolean"), ("DecantBlock", "Boolean"), ("Piping", "Boolean"), ("PressureCreep", "Boolean"),
+         ("SpillwayDebris", "Boolean"), ("CrewRepair", "Boolean")]
 INFO = [("Scenario", "String"), ("Steps", "Double"), ("DataMismatch", "Double")]

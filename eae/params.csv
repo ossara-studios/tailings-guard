@@ -103,6 +103,66 @@ DD_ENGAGE,0.25,ceiling applies once the pond falls faster than this fraction of 
 DRY_MARGIN_M,0.3,dry-run stop at h_min + this,engineer of record
 APPROVE_BAND,0.15,m3/s above demand that EAE applies without operator approval,control design
 OPERATOR_DELAY_H,0.5,default time for the operator to answer an HMI prompt,control design
+MOL_OP,6.5,m maximum operating level in operation: keeps room for the 120 mm design storm,engineer of record
+MOL_CM,6.5,m ... in care & maintenance,engineer of record
+CLOSURE_H_FINAL,3.5,m pond level at the end of closure dewatering,engineer of record
+CLOSURE_RATE,0.05,"m/day planned dewatering rate (target curve), sized to the treatment permit",engineer of record
+CLOSURE_DD,0.15,m/day drawdown limit during closure (dam slopes saturated after years of operation),engineer of record
+MOL_MARGIN,0.3,"m: in closure, MOL = dewatering target + this",engineer of record
+MOL_PC,6.0,m after closure: spillway crest + 0.5 m (the spillway passes the design storm below it),engineer of record
+MOL_RECOVER_FRAC,0.9,above MOL after closure: win the storm allowance back at this share of the slope limit,engineer of record
+MOL_REDUCE_M,0.5,m: on a piping or trend warning the agent lowers MOL and target by this,engineer of record
+BEACH_RATE_M_D,1.0,m/day the beach grows (all tailings at the wall) or shrinks (all at the back),site design / equipment data
+BEACH_DEP_MAX,40.0,m bound on the deposition effect on the beach,site design / equipment data
+BEACH_TARGET,100.0,m beach the deposition plan keeps (design beach at the operating level),engineer of record
+BEACH_BAND,5.0,m deadband around the target,engineer of record
+BEACH_HYST,2.0,m: beach-low clears this far above its trip point (no flapping),control design
+SPIG_ROT_H,12.0,h agent rotation period,control design
+BEACH_SURVEY_NOISE,1.0,"m, daily beach survey (drone / satellite) uncertainty",site design / equipment data
+DEC_K,0.707,m3/s per sqrt(m) of head over the inlet with the valve fully open,site design / equipment data
+DEC_INLET,4.0,m decant inlet level,site design / equipment data
+DECANT_IN_OPERATION,False,this facility reclaims by barge while operating; decant is the idle-plant outlet,site design / equipment data
+SEEP_K,0.015,m3/s of collected seepage per m of pond above seep_h0,site design / equipment data
+SEEP_H0,4.0,,site design / equipment data
+SUMP_CAP,1500.0,m3 toe sump,site design / equipment data
+SUMP_PUMP_CAP,0.05,"m3/s each, 2 pumps returning seepage to the pond",site design / equipment data
+SUMP_ON,0.6,fraction: lead pump starts,site design / equipment data
+SUMP_HH,0.8,fraction: second pump starts / high alarm,site design / equipment data
+SUMP_HYST,0.1,sump-high clears this far below high-high (no flapping),site design / equipment data
+SUMP_OFF,0.2,fraction: pumps stop,site design / equipment data
+TURB_BASE,5.0,NTU clear seepage,engineer of record
+TURB_WARN,25.0,NTU agent seepage warning,engineer of record
+TURB_HYST,3.0,NTU: turbidity-high clears only this far below the warning (no flapping),engineer of record
+TURB_VISUAL,50.0,NTU cloudy enough to notice by eye on a sump check,engineer of record
+SEEP_RATIO_WARN,1.3,measured / expected seepage above this for seep_warn_h = anomaly,engineer of record
+SEEP_WARN_H,6.0,,engineer of record
+TREAT_CAP,0.4,m3/s treatment capacity,site design / equipment data
+PERMIT_M3_DAY,30000.0,m3/day discharge permit,site design / equipment data
+SPILL_CREST,5.5,m post-closure spillway crest,site design / equipment data
+SPILL_K,17.0,m3/s per m^1.5: 10 m broad-crested spillway (1.7 x 10 m),site design / equipment data
+TREND_RU_PER_DAY,0.003,pore-pressure ratio rise per day (7-day fit) that counts as a trend,engineer of record
+TREND_SEEP_PER_DAY,0.02,seepage ratio rise per day that counts as a trend,engineer of record
+W_SEEPAGE,15.0,inspection points for a seepage anomaly / piping warning,engineer of record
+W_TREND,15.0,inspection points for a weekly pore-pressure or seepage trend,engineer of record
+W_BASIS,0.0,inspection points above the max operating level (0: storms use the allowance by design; level is scored as loading),engineer of record
+WK_SHIFT_CHECK_H,0.25,"manual: level and pump check, 3 shifts a day",routine assumption (offline comparison only; validate against an OMS manual)
+WK_WALKOVER_H,1.0,manual: daily dam walk-over; agent: walk-over at the scheduler's interval,routine assumption (offline comparison only; validate against an OMS manual)
+WK_SUMP_CHECK_H,0.5,manual: daily seepage sump check,routine assumption (offline comparison only; validate against an OMS manual)
+WK_SPIGOT_ROT_H,2.0,manual: weekly spigot rotation,routine assumption (offline comparison only; validate against an OMS manual)
+WK_DATA_REVIEW_H,2.0,manual: weekly piezometer / seepage data review,routine assumption (offline comparison only; validate against an OMS manual)
+WK_REPORT_H,3.0,manual: weekly compliance record; agent: 0.5 h sign-off of the generated one,routine assumption (offline comparison only; validate against an OMS manual)
+WK_REPORT_SIGNOFF_H,0.5,,routine assumption (offline comparison only; validate against an OMS manual)
+WK_ENGINEER_INSP_H,4.0,both: monthly engineer inspection,routine assumption (offline comparison only; validate against an OMS manual)
+WK_EVENT_INSP_H,2.0,manual: inspection after heavy rain; agent: Red inspection,routine assumption (offline comparison only; validate against an OMS manual)
+WK_APPROVAL_H,0.25,agent: answering an HMI prompt,routine assumption (offline comparison only; validate against an OMS manual)
+WK_REMOTE_REVIEW_H,1.0,"agent, post-closure: engineer reviews a Yellow alert remotely (no site trip)",routine assumption (offline comparison only; validate against an OMS manual)
+WK_RESET_H,0.5,both: resetting a trip / clearing a fault on site,routine assumption (offline comparison only; validate against an OMS manual)
+WK_REPAIR_H,2.0,"both: people's time per repair (blocked spigot, sump pump, decant, ...)",routine assumption (offline comparison only; validate against an OMS manual)
+WK_PUMP_SESSION_H,4.0,"manual, care & maintenance: weekly pumping session",routine assumption (offline comparison only; validate against an OMS manual)
+WK_SITE_VISIT_H,16.0,"manual, post-closure: quarterly visit including travel",routine assumption (offline comparison only; validate against an OMS manual)
+MANUAL_INSPECT_DAYS,30.0,engineer inspection interval (both),routine assumption (offline comparison only; validate against an OMS manual)
+MANUAL_VISIT_DAYS,90.0,post-closure visit interval (manual),routine assumption (offline comparison only; validate against an OMS manual)
+HEAVY_RAIN_MM,25.0,mm in 24 h that triggers a manual event inspection,routine assumption (offline comparison only; validate against an OMS manual)
 PP_REF,43.16400000000001,"kPa, wall piezometer reference pressure = 9.81 x KP x H_MAX",derived
 PP_REF_FOUND,31.392000000000003,"kPa, foundation reference = 9.81 x KP_FOUND x H_MAX",derived
 H_MAX,8.0,"m, level limit = min(crest - min_free, (beach0 - min_beach) / beach_k)",derived

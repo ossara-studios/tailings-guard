@@ -20,7 +20,12 @@ SHORT = {"fixed_rules": "Fixed rules", "reactive": "EAE alone", "predictive": "E
 BAND_COLOR = ["#0ca30c", "#fab219", "#ec835a", "#d03b3b"]
 BAND_NAME = ["green", "yellow", "orange", "red"]
 CRITICAL, INK, MUTED, GRID, SURFACE = "#d03b3b", "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
-I_DAY, I_LEVEL, I_RU, I_Q, I_DEM, I_RUNOFF, I_BAND = 0, 1, 4, 5, 7, 8, 19
+from .plant import LOG_HEADER  # noqa: E402
+
+_C = {n: i for i, n in enumerate(LOG_HEADER)}
+I_DAY, I_LEVEL, I_RU, I_Q, I_DEM, I_RUNOFF = (_C[n] for n in ("day", "level_m", "ru", "q_pump", "demand",
+                                                               "runoff_m3s"))
+I_BAND = len(LOG_HEADER) + 4                       # rows: LOG_HEADER + mode, pending, alarms, score, band
 
 plt.rcParams.update({
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,

@@ -20,6 +20,7 @@ from asyncua import Client, Server, ua
 
 from . import datalist, nodes
 from .scenarios import make, metrics
+from .plant import LOG_HEADER
 
 NS = "urn:ossara:tsf"
 DT, BT, ST = ua.VariantType.Double, ua.VariantType.Boolean, ua.VariantType.String
@@ -28,7 +29,8 @@ N = nodes.N_PUMPS
 
 _T = lambda spec: [(n, getattr(ua.VariantType, t)) for n, t in spec]
 OUT, REC, IN, FAULT, INFO = _T(nodes.OUT), _T(nodes.REC), _T(nodes.IN), _T(nodes.FAULT), _T(nodes.INFO)
-OUT_KEY = nodes.OUT_KEY
+OUT2, IN2 = _T(nodes.OUT2), _T(nodes.IN2)
+OUT_KEY, OUT2_KEY = nodes.OUT_KEY, nodes.OUT2_KEY
 QUALITY = ("L1", "L2", "PP1", "PP2", "PP3")
 
 
@@ -64,7 +66,7 @@ class ModelServer:
         srv.set_security_policy([ua.SecurityPolicyType.NoSecurity])
         idx = await srv.register_namespace(NS)
         root = await srv.nodes.objects.add_object(ua.NodeId("Model", idx), ua.QualifiedName("Model", idx))
-        for folder, spec in (("In", IN), ("Out", OUT), ("Rec", REC), ("Fault", FAULT), ("Info", INFO)):
+        for folder, spec in (("In", IN + IN2), ("Out", OUT + OUT2), ("Rec", REC), ("Fault", FAULT), ("Info", INFO)):
             obj = await root.add_object(ua.NodeId(f"Model.{folder}", idx), ua.QualifiedName(folder, idx))
             for name, vt in spec:
                 init = "" if vt == ST else False if vt == BT else (NO_REC if (folder, name) == ("Rec", "T") else 0.0)
@@ -95,6 +97,8 @@ class ModelServer:
                 self.held[base] = s[base]
         for name, vt in OUT:
             await self.nodes[f"Out.{name}"].write_value(_dv(s[OUT_KEY[name]], vt))
+        for name, vt in OUT2:
+            await self.nodes[f"Out.{name}"].write_value(_dv(s[OUT2_KEY[name]], vt))
         if rec is not None:
             for name, key in (("T", "t"), ("Q", "q"), ("Emergency", "emergency"), ("Infeasible", "infeasible"),
                               ("P90", "p90"), ("FcRain72", "fc_rain72")):
@@ -105,13 +109,26 @@ class ModelServer:
     async def _faults(self):
         """Presenter buttons: a fault written True takes effect now and the button resets."""
         m, t = self.model, self.model.plant.t
-        f = m.plant.f
+        f, pl = m.plant.f, m.plant
+
+        def repair_all():
+            for name in ("spigot_block", "sump_pump_fail", "decant_block", "piping", "pp_creep", "spillway_block"):
+                if getattr(f, name) is not None:
+                    pl.repair(name)
+
+        def start(name):                                # a fault started from the presenter panel
+            setattr(f, name, t)
+            pl.repaired.discard(name)
         actions = dict(PumpTrip=lambda: setattr(f, "pump_trip", t) or setattr(m.plant, "_trip_done", False),
                        L1Freeze=lambda: setattr(f, "l1_stuck", t),
                        LevelsLost=lambda: setattr(f, "levels_lost", t),
                        ValveClosed=lambda: setattr(f, "valve_closed", t),
                        Earthquake=lambda: setattr(f, "earthquake", t) or setattr(m.plant, "_eq_done", False),
-                       KillOptimizer=lambda: setattr(m, "optimizer_killed", True))
+                       KillOptimizer=lambda: setattr(m, "optimizer_killed", True),
+                       SpigotBlock=lambda: start("spigot_block"), SumpPumpFail=lambda: start("sump_pump_fail"),
+                       DecantBlock=lambda: start("decant_block"), Piping=lambda: start("piping"),
+                       PressureCreep=lambda: start("pp_creep"), SpillwayDebris=lambda: start("spillway_block"),
+                       CrewRepair=repair_all)
         for name, _ in FAULT:
             if await self.nodes[f"Fault.{name}"].read_value():
                 actions[name]()
@@ -119,18 +136,22 @@ class ModelServer:
 
     async def _step(self, parent):
         n = self.nodes
-        v = {name: await n[f"In.{name}"].read_value() for name, _ in IN}
+        v = {name: await n[f"In.{name}"].read_value() for name, _ in IN + IN2}
         cmd = dict(run=[v[f"Run{i + 1}"] for i in range(N)], speed=[v[f"Speed{i + 1}"] for i in range(N)],
-                   makeup=v["Makeup"], q_set=v["QSet"])
-        ext = dict(rain_mm_h=v["Rain"], evap_mm_d=v["Evap"], demand=v["Demand"], slurry=v["Slurry"])
+                   makeup=v["Makeup"], q_set=v["QSet"], spig=[v[f"Spig{i + 1}"] for i in range(4)],
+                   dec_pos=v["DecPos"], sump_run=[v["SumpRun1"], v["SumpRun2"]], treat_pos=v["TreatPos"])
+        ext = dict(rain_mm_h=v["Rain"], evap_mm_d=v["Evap"], demand=v["Demand"], slurry=v["Slurry"],
+                   phase=int(v["Phase"]))
         await self._faults()
-        self.model.step(cmd, ext, dict(level=v["EAELevel"], cap=v["EAECap"]))
+        self.model.step(cmd, ext, dict(level=v["EAELevel"], cap=v["EAECap"], phase=int(v["EAEPhase"]),
+                                       h_sp=v["EAEHsp"], mol=v["EAEMol"], q_ff=v["EAEQff"], opt_on=v["EAEOptOn"]))
         self.steps += 1
         l = self.model.plant.log[-1]
         self.record.append(dict(step=int(v["Step"]), day=l[0], level_m=l[1], q_pump=l[5], q_set=v["QSet"],
                                 pumps_running=l[14], makeup=v["Makeup"], tank_frac=l[11], eae_level=v["EAELevel"],
                                 mode=int(v["Mode"]), alarm_word=int(v["AlarmWord"]), insp_score=v["InspScore"],
-                                insp_band=int(v["InspBand"])))
+                                insp_band=int(v["InspBand"]), phase=int(v["EAEPhase"]),
+                                alarm_word2=int(v["AlarmWord2"]), status_word=int(v["StatusWord"])))
         await self._publish()
         return []
 
@@ -149,6 +170,8 @@ class EAEStandIn:
             out_nodes = [node(f"Out.{n}") for n, _ in OUT]
             rec_nodes = [node(f"Rec.{n}") for n, _ in REC]
             in_nodes = [node(f"In.{n}") for n, _ in IN]
+            out2_nodes = [node(f"Out.{n}") for n, _ in OUT2]
+            in2_nodes = [node(f"In.{n}") for n, _ in IN2]
             model_obj, step_id = c.get_node(ua.NodeId("Model", idx)), ua.NodeId("Model.Step", idx)
             for k, ext in enumerate(self.data):
                 t0 = time.perf_counter()
@@ -159,19 +182,29 @@ class EAEStandIn:
                 for base in QUALITY:                    # EAE: LevelSensorCheck.QUALITY_OK := Model.Out.L1_OK, ...
                     if not s[base + "_OK"]:
                         s[base] = math.nan
+                for (name, vt), dv in zip(OUT2, await c.read_attributes(out2_nodes)):    # second OPCUA_READ
+                    s[OUT2_KEY[name]] = dv.Value.Value
                 rv = {name: dv.Value.Value for (name, _), dv in zip(REC, dvs[len(OUT):])}
                 rec = None if rv["T"] <= NO_REC / 10 else dict(t=rv["T"], q=rv["Q"], emergency=rv["Emergency"],
                                                                infeasible=rv["Infeasible"], p90=rv["P90"],
                                                                fc_rain72=rv["FcRain72"])
-                s["rain"], s["demand"] = ext["rain_mm_h"], ext["demand"]
+                s["rain"], s["demand"], s["phase"] = ext["rain_mm_h"], ext["demand"], ext.get("phase", 0)
+                s["slurry_on"] = ext["slurry"] > 0
                 site.status(s)
                 cmd, info = site.scan(s, rec)
                 fb = getattr(site.ctl, "fb", None)
                 vals = [k, ext["rain_mm_h"], ext["evap_mm_d"], ext["demand"], ext["slurry"]] + \
-                       cmd["run"] + cmd["speed"] + [cmd["makeup"], cmd["q_set"], site.h_last, site.station.CAP,
+                       cmd["run"] + cmd["speed"] + [cmd["makeup"], cmd["q_set"], site.h_last, site.cap,
                                                     fb.MODE if fb else 0, fb.ALARMS if fb else 0,
                                                     max(info["score"], 0.0), max(info["band"], 0)]
                 await c.write_values(in_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals, IN)])
+                oi = site.optimizer_inputs()
+                vals2 = [ext.get("phase", 0)] + list(cmd["spig"]) + [cmd["dec_pos"]] + list(cmd["sump_run"]) + \
+                        [cmd["treat_pos"], oi["phase"], oi.get("h_sp", p.h_op), oi.get("mol", p.mol_op),
+                         oi.get("q_ff", 0.0), oi.get("opt_on", True), site.word2,
+                         site.surv.STATUS_WORD if not site.manual else 0,
+                         site.elog.COUNT if not site.manual else 0]
+                await c.write_values(in2_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals2, IN2)])   # second OPCUA_WRITE
                 await model_obj.call_method(step_id)
                 if on_scan:
                     on_scan(k, s, cmd, info)
@@ -312,7 +345,7 @@ def compare(record_csv, scn, record=None, operator_delay_h=None):
     d_level = max(abs(float(g["level_m"]) - row[1]) for g, row in zip(got, rows))
     d_qset = max(abs(float(g["q_set"]) - row[6]) for g, row in zip(got, rows))
     got_modes = [MODE_NAME[int(g["mode"])] for g in got]
-    ref_modes = [row[15] for row in rows]
+    ref_modes = [row[len(LOG_HEADER)] for row in rows]
     seq = lambda m: [x for i, x in enumerate(m) if i == 0 or m[i - 1] != x]
     peak_got, peak_ref = max(float(g["level_m"]) for g in got), max(row[1] for row in rows)
     same_modes = seq(got_modes) == seq(ref_modes)

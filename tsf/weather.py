@@ -36,7 +36,7 @@ class Weather:
     def ext(self, t):
         """Exogenous inputs for one step: what EAE's data list supplies to the model in the live demo."""
         return dict(rain_mm_h=self.rain_mm_h(t), evap_mm_d=self.evap_mm_d(t), demand=self.demand(t),
-                    slurry=self.p.slurry_q)
+                    slurry=self.p.slurry_q, phase=0)
 
     def forecast(self, t, hours=72, mode="normal"):
         """Hourly rain forecast (mm/h).
@@ -96,6 +96,57 @@ class RecordWeather(Weather):
         out = []
         for k in range(hours):
             true = self.rain_mm_h(t + (k + 0.5) * 3600)
+            sig = 0.3 + 0.4 * k / hours
+            out.append(true if mode == "perfect" else true * math.exp(rnd.gauss(0, sig) - sig * sig / 2))
+        return out
+
+
+class SeasonWeather(Weather):
+    """A longer season for the life-stage scenarios: several rain events (day, mm, duration h) on the arid
+    background, and the life stage from a plan [(start_day, phase), ...]. Outside operation (phase > 0) there is
+    no plant: no tailings water to the pond and no plant water demand."""
+
+    def __init__(self, p, days, events=(), phases=((0, 0),), seed=1, forecast_shift_h=0.0):
+        super().__init__(p, storm_mm=0.0, seed=seed, forecast_shift_h=forecast_shift_h)
+        self.days = days
+        self.events = [(d * 86400, mm, h * 3600) for d, mm, h in events]
+        self.phases = sorted(phases)
+
+    def _rain_ev(self, t, shift=0.0):
+        r = 0.0
+        for t0, mm, dur in self.events:
+            x = (t - t0 - shift) / dur
+            if 0 <= x <= 1 and mm > 0:
+                peak = 2 * mm / (dur / 3600)
+                r += peak * (x / (1 / 3) if x < 1 / 3 else (1 - x) / (2 / 3))
+        return r
+
+    def rain_mm_h(self, t):
+        return self._rain_ev(t)
+
+    def phase(self, t):
+        ph = self.phases[0][1]
+        for d, k in self.phases:
+            if t >= d * 86400:
+                ph = k
+        return ph
+
+    def demand(self, t):
+        return super().demand(t) if self.phase(t) == 0 else 0.0
+
+    def ext(self, t):
+        ph = self.phase(t)
+        return dict(rain_mm_h=self.rain_mm_h(t), evap_mm_d=self.evap_mm_d(t), demand=self.demand(t),
+                    slurry=self.p.slurry_q if ph == 0 else 0.0, phase=ph)
+
+    def forecast(self, t, hours=72, mode="normal"):
+        if mode == "missed":
+            return [0.0] * hours
+        rnd = random.Random(int(t // 3600) * 31 + self.seed)
+        shift = self.fc_shift if mode == "shift" else 0.0
+        out = []
+        for k in range(hours):
+            true = self._rain_ev(t + (k + 0.5) * 3600, shift)
             sig = 0.3 + 0.4 * k / hours
             out.append(true if mode == "perfect" else true * math.exp(rnd.gauss(0, sig) - sig * sig / 2))
         return out

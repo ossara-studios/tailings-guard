@@ -31,10 +31,21 @@ class Optimizer:
             m[i, s0:s0 + 18] += self.allow / 18
         return m
 
-    def recommend(self, s, h, fc, evap_mm_d):
+    def recommend(self, s, h, fc, evap_mm_d, slurry=None, h_sp=None, mol=None, q_ff=0.0):
+        """Operation (h_sp None): reclaim flow that keeps the storm peak below the level cap and matches plant
+        demand. Other life stages: total pond outflow that follows EAE's level target h_sp (closure curve,
+        care & maintenance level) and keeps the storm peak below mol + the operation storm allowance."""
         p = self.p
         demand, cap = s["demand"], s["pump_cap"]
-        grid = np.unique(np.minimum(np.array(self.base_grid + [demand]), cap))
+        slurry = p.slurry_q if slurry is None else slurry
+        cap_lvl = self.cap_lvl
+        q_tgt = None
+        if h_sp is not None:
+            cap_lvl = mol + (self.cap_lvl - p.mol_op)
+            q_tgt = min(max(q_ff + p.lc_gain * (h - h_sp), 0.0), cap)
+            grid = np.unique(np.minimum(np.array([0.0] + self.base_grid + [q_tgt]), cap))
+        else:
+            grid = np.unique(np.minimum(np.array(self.base_grid + [demand]), cap))
         mem = self._members(fc)                              # (M, H) mm/h
         V = np.full((grid.size, self.nm), p.vol(h))
         peak = np.full_like(V, h)
@@ -44,18 +55,23 @@ class Optimizer:
             lv = (-b + np.sqrt(b * b + 4 * a * V)) / (2 * a)
             area = p.A0 + p.A1 * lv
             run = mem[None, :, k] / 1000 / 3600 * (p.catch * p.runoff + area)
-            V = np.maximum(V + (p.slurry_q + run - ev_rate * area - p.seep_loss - grid[:, None]) * 3600, 0.0)
+            V = np.maximum(V + (slurry + run - ev_rate * area - p.seep_loss - grid[:, None]) * 3600, 0.0)
             peak = np.maximum(peak, (-b + np.sqrt(b * b + 4 * a * V)) / (2 * a))
         p90 = np.sort(peak, axis=1)[:, int(0.9 * self.nm) - 1]
-        viol = np.maximum(p90 - self.cap_lvl, 0.0)
+        viol = np.maximum(p90 - cap_lvl, 0.0)
         short = np.maximum(demand - grid, 0.0)               # m3/s the plant must take from elsewhere
         extra = np.maximum(grid - demand, 0.0)               # m3/s sent to the contingency pond
         room = max(p.cp_cap * p.cp_high - s["cp_frac"] * p.cp_cap, 0.0)
         cp_over = np.maximum(extra * self.H * 3600 - room, 0.0) / (self.H * 3600)
         move = 0.0 if self.q_last is None else 0.5 * np.abs(grid - self.q_last)   # do not flip-flop hourly
-        cost = 1e4 * viol + 50.0 * cp_over + 1.0 * short + 0.2 * extra + move
+        if q_tgt is None:
+            cost = 1e4 * viol + 50.0 * cp_over + 1.0 * short + 0.2 * extra + move
+            base = demand
+        else:                                                # follow the target; storm room first
+            cost = 1e4 * viol + 50.0 * cp_over + 1.0 * np.abs(grid - q_tgt) + move
+            base = q_tgt
         i = int(np.argmin(cost))
         q = float(grid[i])
         self.q_last = q
-        return dict(t=s["t"], q=q, p90=float(p90[i]), emergency=q > demand + p.approve_band,
+        return dict(t=s["t"], q=q, p90=float(p90[i]), emergency=q > base + p.approve_band,
                     infeasible=bool(viol[i] > 0), fc_rain72=float(np.sum(fc)))

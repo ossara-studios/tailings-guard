@@ -5,7 +5,8 @@ Structured Text array initialisers by the port kit), so every run sees identical
 """
 import csv
 
-FIELDS = ["rain_mm_h", "evap_mm_d", "demand", "slurry"]
+FIELDS = ["rain_mm_h", "evap_mm_d", "demand", "slurry", "phase"]   # phase: 0 operation, 1 care & maintenance,
+                                                                # 2 closure, 3 post-closure
 
 
 def build(wx, n_steps, dt):
@@ -17,9 +18,14 @@ def write_csv(rows, path, dt):
         w = csv.writer(f)
         w.writerow(["step", "t_s"] + FIELDS)
         for k, r in enumerate(rows):
-            w.writerow([k, k * dt] + [repr(r[x]) for x in FIELDS])
+            w.writerow([k, k * dt] + [repr(r.get(x, 0)) for x in FIELDS])
 
 
 def read_csv(path):
     with open(path, newline="") as f:
-        return [{x: float(r[x]) for x in FIELDS} for r in csv.DictReader(f)]
+        out = []
+        for r in csv.DictReader(f):
+            row = {x: float(r[x]) for x in FIELDS if x in r}
+            row["phase"] = int(float(r.get("phase") or 0))
+            out.append(row)
+        return out

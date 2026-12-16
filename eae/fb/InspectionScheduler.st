@@ -1,8 +1,10 @@
 FUNCTION_BLOCK InspectionScheduler
 (* Inspection-priority score (0-100) and the required manual dam inspection interval.
    A surveillance prioritisation tool, NOT a liquefaction model. It adds up the monitored warning signs:
-   pore-pressure level and 24 h rise (wall and foundation), beach length, recent and forecast rain, loading
-   (drawdown close to its limit, level above its limit), monitoring health. An earthquake above EQ_PGA_G forces Red until the
+   pore-pressure level and 24 h rise (wall and foundation), beach length, recent and forecast rain, seepage and
+   slow-trend warnings, loading
+   (drawdown close to its limit, level above its limit), monitoring health. A new earthquake brings the inspection
+   forward to INSP_RED_H whatever the band. An earthquake above EQ_PGA_G forces Red until the
    next inspection. Bands GREEN 0 / YELLOW 1 / ORANGE 2 / RED 3: escalation is immediate, stepping down needs
    the score BAND_HYST below the threshold for BAND_OFF_DELAY_S (alarm-management off-delay, no flapping). The worst band since the last
    inspection sets when the next one is due. DONE (HMI "inspection done" button) restarts the countdown.
@@ -27,6 +29,12 @@ VAR_INPUT
     FC_RAIN72 : LREAL;          (* mm, forecast rain next 72 h (Model.Rec.FcRain72) *)
     FC_FRESH : BOOL;            (* Watchdog.FRESH *)
     DONE : BOOL;                (* HMI button: inspection done *)
+    BEACH : LREAL := 100.0;     (* m, DepositionControl.BEACH_EST *)
+    DD_MAX : LREAL := 0.30;     (* m/day, LifecycleManager.DD_MAX *)
+    SEEP_WARN : BOOL;           (* SeepageMonitor.WARN *)
+    TREND_WARN : BOOL;          (* TrendMonitor.WARN *)
+    ABOVE_MOL : BOOL;           (* DesignBasisGuard.ABOVE_MOL *)
+    GREEN_S : LREAL := 604800.0;  (* s, routine interval for this stage, LifecycleManager.INSP_GREEN_S *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
     DT : LREAL := 300.0;
@@ -64,6 +72,9 @@ VAR_INPUT (* PARAMETERS *)
     INSP_ORANGE_H : LREAL := 12.0;
     INSP_RED_H : LREAL := 1.0;
     INSP_RED_REPEAT_H : LREAL := 6.0;
+    W_SEEPAGE : LREAL := 15.0;
+    W_TREND : LREAL := 15.0;
+    W_BASIS : LREAL := 0.0;
 END_VAR
 VAR_OUTPUT
     SCORE : LREAL;
@@ -111,6 +122,8 @@ VAR_TEMP
     ru_f_ok : BOOL;
     dd_limit : LREAL;
     fc : LREAL;
+    s_new : LREAL;
+    eq_new : BOOL;
 END_VAR
 
 ALGORITHM INIT
@@ -126,9 +139,9 @@ ELSE
     ru_f := 0.0;
 END_IF;
 IF AMBER THEN
-    dd_limit := MAX_DD_AMBER;
+    dd_limit := MIN(MAX_DD_AMBER, DD_MAX);
 ELSE
-    dd_limit := MAX_DD;
+    dd_limit := DD_MAX;
 END_IF;
 IF HH THEN
     dd_limit := dd_limit * 2.0;
@@ -155,6 +168,7 @@ END_IF;
 IF LEVEL_OK AND (H > H_MAX) THEN
     above_t := T;
 END_IF;
+eq_new := (PGA >= EQ_PGA_G) AND NOT eq;
 IF PGA >= EQ_PGA_G THEN
     eq := TRUE;
 END_IF;
@@ -171,8 +185,7 @@ IF n_hist = 25 THEN
     END_IF;
 END_IF;
 s_trend := W_PP_TREND * MIN(MAX((rise - INSP_TREND_LO) / (INSP_TREND_HI - INSP_TREND_LO), 0.0), 1.0);
-beach := BEACH0 - BEACH_K * H;
-s_beach := W_BEACH * MIN(MAX(((BEACH_DESIGN - beach) - 0.0) / ((BEACH_DESIGN - MIN_BEACH) - 0.0), 0.0), 1.0);
+s_beach := W_BEACH * MIN(MAX(((BEACH_DESIGN - BEACH) - 0.0) / ((BEACH_DESIGN - MIN_BEACH) - 0.0), 0.0), 1.0);
 r72 := acc_rain;
 FOR i := 0 TO 71 DO
     r72 := r72 + rain_hist[i];
@@ -204,7 +217,17 @@ ELSE
     s_health := s_health + 0.0;
 END_IF;
 s_health := MIN(s_health, W_HEALTH);
-sc := MIN(s_lvl + s_trend + s_beach + s_rain + s_fc + s_load + s_health, 100.0);
+s_new := 0.0;
+IF SEEP_WARN THEN
+    s_new := s_new + W_SEEPAGE;
+END_IF;
+IF TREND_WARN THEN
+    s_new := s_new + W_TREND;
+END_IF;
+IF ABOVE_MOL THEN
+    s_new := s_new + W_BASIS;
+END_IF;
+sc := MIN(s_lvl + s_trend + s_beach + s_rain + s_fc + s_load + s_health + s_new, 100.0);
 IF eq THEN
     sc := 100.0;
 END_IF;
@@ -231,32 +254,37 @@ IF just_done THEN
     t_last := T;
     worst := nb;
     IF nb = 0 THEN
-        ivl := INSP_GREEN_H;
+        ivl := GREEN_S;
     ELSIF nb = 1 THEN
-        ivl := INSP_YELLOW_H;
+        ivl := INSP_YELLOW_H * 3600.0;
     ELSIF nb = 2 THEN
-        ivl := INSP_ORANGE_H;
+        ivl := INSP_ORANGE_H * 3600.0;
     ELSE
-        ivl := INSP_RED_REPEAT_H;
+        ivl := INSP_RED_REPEAT_H * 3600.0;
     END_IF;
-    DUE_T := T + ivl * 3600.0;
+    DUE_T := T + ivl;
     DUE_SET_T := T;
     DONE_COUNT := DONE_COUNT + 1;
 ELSIF (nb > BAND) AND (nb > worst) THEN
     worst := nb;
     IF nb = 0 THEN
-        ivl := INSP_GREEN_H;
+        ivl := GREEN_S;
     ELSIF nb = 1 THEN
-        ivl := INSP_YELLOW_H;
+        ivl := INSP_YELLOW_H * 3600.0;
     ELSIF nb = 2 THEN
-        ivl := INSP_ORANGE_H;
+        ivl := INSP_ORANGE_H * 3600.0;
     ELSE
-        ivl := INSP_RED_H;
+        ivl := INSP_RED_H * 3600.0;
     END_IF;
-    IF T + ivl * 3600.0 < DUE_T THEN
-        DUE_T := T + ivl * 3600.0;
+    IF T + ivl < DUE_T THEN
+        DUE_T := T + ivl;
         DUE_SET_T := T;
     END_IF;
+END_IF;
+IF eq_new AND NOT just_done AND (T + INSP_RED_H * 3600.0 < DUE_T) THEN
+    worst := 3;
+    DUE_T := T + INSP_RED_H * 3600.0;
+    DUE_SET_T := T;
 END_IF;
 BAND := nb;
 SCORE := sc;

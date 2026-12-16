@@ -1,6 +1,7 @@
 FUNCTION_BLOCK DrawdownGuard
 (* The maximum drawdown rate (m/day) as a flow ceiling: Q <= Qin + DD_MARGIN x limit x pond area.
-   Limit = MAX_DD, or MAX_DD_AMBER with pore pressure above amber, doubled above the HH level (overtopping risk
+   Limit = DD_MAX (life stage, LifecycleManager), or the lower of it and MAX_DD_AMBER with pore pressure above
+   amber, doubled above the HH level (overtopping risk
    has priority). The ceiling applies once the pond falls faster than DD_ENGAGE x limit.
    Events: REQ -> ALGORITHM REQ -> CNF *)
 VAR_INPUT
@@ -11,6 +12,7 @@ VAR_INPUT
     AMBER : BOOL;               (* from PiezoCheck *)
     HH : BOOL;
     H : LREAL;                  (* m *)
+    DD_MAX : LREAL := 0.30;     (* m/day, LifecycleManager.DD_MAX *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
     A0 : LREAL := 300000.0;
@@ -31,9 +33,9 @@ END_VAR
 
 ALGORITHM REQ
 IF AMBER THEN
-    dd := MAX_DD_AMBER;
+    dd := MIN(MAX_DD_AMBER, DD_MAX);
 ELSE
-    dd := MAX_DD;
+    dd := DD_MAX;
 END_IF;
 IF HH THEN
     dd := dd * 2.0;

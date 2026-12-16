@@ -139,6 +139,80 @@ class P:
     approve_band: float = 0.15   # m3/s above demand that EAE applies without operator approval
     operator_delay_h: float = 0.5  # default time for the operator to answer an HMI prompt
 
+    # --- life stages (phase 0 operation, 1 care & maintenance, 2 closure, 3 post-closure) ---
+    mol_op: float = 6.5          # m maximum operating level in operation: keeps room for the 120 mm design storm
+    mol_cm: float = 6.5          # m ... in care & maintenance
+    closure_h_final: float = 3.5  # m pond level at the end of closure dewatering
+    closure_rate: float = 0.05   # m/day planned dewatering rate (target curve), sized to the treatment permit
+    closure_dd: float = 0.15     # m/day drawdown limit during closure (dam slopes saturated after years of operation)
+    mol_margin: float = 0.3      # m: in closure, MOL = dewatering target + this
+    mol_pc: float = 6.0          # m after closure: spillway crest + 0.5 m (the spillway passes the design storm below it)
+    mol_recover_frac: float = 0.9  # above MOL after closure: win the storm allowance back at this share of the slope limit
+    mol_reduce_m: float = 0.5    # m: on a piping or trend warning the agent lowers MOL and target by this
+
+    # --- deposition: 4 discharge spigots (1-2 at the dam wall, 3-4 at the back of the facility) ---
+    beach_rate_m_d: float = 1.0  # m/day the beach grows (all tailings at the wall) or shrinks (all at the back)
+    beach_dep_max: float = 40.0  # m bound on the deposition effect on the beach
+    beach_target: float = 100.0  # m beach the deposition plan keeps (design beach at the operating level)
+    beach_band: float = 5.0      # m deadband around the target
+    beach_hyst: float = 2.0      # m: beach-low clears this far above its trip point (no flapping)
+    spig_rot_h: float = 12.0     # h agent rotation period
+    beach_survey_noise: float = 1.0  # m, daily beach survey (drone / satellite) uncertainty
+
+    # --- decant tower (gravity outlet to the contingency / closure pond) ---
+    dec_k: float = 0.707         # m3/s per sqrt(m) of head over the inlet with the valve fully open
+    dec_inlet: float = 4.0       # m decant inlet level
+    decant_in_operation: bool = False  # this facility reclaims by barge while operating; decant is the idle-plant outlet
+
+    # --- seepage collection at the dam toe ---
+    seep_k: float = 0.015        # m3/s of collected seepage per m of pond above seep_h0
+    seep_h0: float = 4.0
+    sump_cap: float = 1500.0     # m3 toe sump
+    sump_pump_cap: float = 0.05  # m3/s each, 2 pumps returning seepage to the pond
+    sump_on: float = 0.6         # fraction: lead pump starts
+    sump_hh: float = 0.8         # fraction: second pump starts / high alarm
+    sump_hyst: float = 0.1       # sump-high clears this far below high-high (no flapping)
+    sump_off: float = 0.2        # fraction: pumps stop
+    turb_base: float = 5.0       # NTU clear seepage
+    turb_warn: float = 25.0      # NTU agent seepage warning
+    turb_hyst: float = 3.0       # NTU: turbidity-high clears only this far below the warning (no flapping)
+    turb_visual: float = 50.0    # NTU cloudy enough to notice by eye on a sump check
+    seep_ratio_warn: float = 1.3  # measured / expected seepage above this for seep_warn_h = anomaly
+    seep_warn_h: float = 6.0
+
+    # --- treatment and permitted discharge (closure / idle plant) ---
+    treat_cap: float = 0.4       # m3/s treatment capacity
+    permit_m3_day: float = 30000.0  # m3/day discharge permit
+    spill_crest: float = 5.5     # m post-closure spillway crest
+    spill_k: float = 17.0        # m3/s per m^1.5: 10 m broad-crested spillway (1.7 x 10 m)
+
+    # --- trends (post-closure) ---
+    trend_ru_per_day: float = 0.003  # pore-pressure ratio rise per day (7-day fit) that counts as a trend
+    trend_seep_per_day: float = 0.02  # seepage ratio rise per day that counts as a trend
+    w_seepage: float = 15.0      # inspection points for a seepage anomaly / piping warning
+    w_trend: float = 15.0        # inspection points for a weekly pore-pressure or seepage trend
+    w_basis: float = 0.0         # inspection points above the max operating level (0: storms use the allowance by design; level is scored as loading)
+
+    # --- workload: ASSUMPTIONS to validate against an OMS manual and industry contacts (hours per task) ---
+    wk_shift_check_h: float = 0.25    # manual: level and pump check, 3 shifts a day
+    wk_walkover_h: float = 1.0        # manual: daily dam walk-over; agent: walk-over at the scheduler's interval
+    wk_sump_check_h: float = 0.5      # manual: daily seepage sump check
+    wk_spigot_rot_h: float = 2.0      # manual: weekly spigot rotation
+    wk_data_review_h: float = 2.0     # manual: weekly piezometer / seepage data review
+    wk_report_h: float = 3.0          # manual: weekly compliance record; agent: 0.5 h sign-off of the generated one
+    wk_report_signoff_h: float = 0.5
+    wk_engineer_insp_h: float = 4.0   # both: monthly engineer inspection
+    wk_event_insp_h: float = 2.0      # manual: inspection after heavy rain; agent: Red inspection
+    wk_approval_h: float = 0.25       # agent: answering an HMI prompt
+    wk_remote_review_h: float = 1.0   # agent, post-closure: engineer reviews a Yellow alert remotely (no site trip)
+    wk_reset_h: float = 0.5           # both: resetting a trip / clearing a fault on site
+    wk_repair_h: float = 2.0          # both: people's time per repair (blocked spigot, sump pump, decant, ...)
+    wk_pump_session_h: float = 4.0    # manual, care & maintenance: weekly pumping session
+    wk_site_visit_h: float = 16.0     # manual, post-closure: quarterly visit including travel
+    manual_inspect_days: float = 30.0  # engineer inspection interval (both)
+    manual_visit_days: float = 90.0    # post-closure visit interval (manual)
+    heavy_rain_mm: float = 25.0        # mm in 24 h that triggers a manual event inspection
+
     @property
     def h_max(self):             # tightest of the freeboard and beach-length limits
         return min(self.crest - self.min_free, (self.beach0 - self.min_beach) / self.beach_k)

@@ -31,6 +31,37 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | output | DISPLAY_MODE | INT |  |
 | temp | w | DWORD |  |
 
+## AlarmPack2
+
+Packs the life-stage, equipment and surveillance alarms into the second alarm DWORD for the HMI, the event log and Model.In.AlarmWord2. Bit order (bit 0 first): PHASE_PENDING, ABOVE_MOL, SPIGOT_BLOCKED, BEACH_LOW, DECANT_BLOCKED, SUMP_PUMP_FAULT, SUMP_HIGH, SUMP_OVERFLOW, SEEPAGE_ANOMALY, TURBIDITY_HIGH, PIPING_WARNING, TREND_WARNING, PERMIT_REACHED, SPILLWAY_BLOCKED, OVERPRESSURE_TRIP, PUMP_FAULT, INSPECTION_OVERDUE, EARTHQUAKE, INSPECT_ORANGE, INSPECT_RED. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | A0 | BOOL |  |
+| input | A1 | BOOL |  |
+| input | A2 | BOOL |  |
+| input | A3 | BOOL |  |
+| input | A4 | BOOL |  |
+| input | A5 | BOOL |  |
+| input | A6 | BOOL |  |
+| input | A7 | BOOL |  |
+| input | A8 | BOOL |  |
+| input | A9 | BOOL |  |
+| input | A10 | BOOL |  |
+| input | A11 | BOOL |  |
+| input | A12 | BOOL |  |
+| input | A13 | BOOL |  |
+| input | A14 | BOOL |  |
+| input | A15 | BOOL |  |
+| input | A16 | BOOL |  |
+| input | A17 | BOOL |  |
+| input | A18 | BOOL |  |
+| input | A19 | BOOL |  |
+| output | WORD | DWORD |  |
+| temp | w | DWORD |  |
+
 ## ApprovalGate
 
 Human in the loop. Optimizer setpoints more than APPROVE_BAND above plant demand are held at the band until the operator approves on the HMI. An approval lasts until requests have been back in band for APPROVE_HOLD_S. After a rejection the gate asks again after APPROVE_HOLD_S if still needed. APPROVE / REJECT are HMI buttons (one-scan pulses are enough: the answer is latched). Events: REQ -> ALGORITHM REQ -> CNF
@@ -80,9 +111,92 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | output | Q_OUT | LREAL |  |
 | output | CP_FULL | BOOL |  |
 
+## DecantControl
+
+Decant valve position from the requested flow and the head over the inlet (feed-forward), and blockage detection: valve open but the measured flow under 60 % of what the head should give for 6 scans = BLOCKED. DEC_FACTOR (measured / expected, smoothed) tells OutflowAllocator what the decant can really deliver. RESET after the crew has cleared it. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | Q_SP | LREAL |  |
+| input | DEC_FLOW | LREAL |  |
+| input | H | LREAL |  |
+| input | RESET | BOOL |  |
+| parameter | DEC_K | LREAL | 0.707 |
+| parameter | DEC_INLET | LREAL | 4.0 |
+| output | POS | LREAL |  |
+| output | BLOCKED | BOOL |  |
+| output | DEC_FACTOR | LREAL | 1.0 |
+| internal | pos_last | LREAL | 0.0 |
+| internal | low_count | INT | 0 |
+| temp | full | LREAL |  |
+| temp | expected | LREAL |  |
+| temp | ratio | LREAL |  |
+
+## DepositionControl
+
+Discharge spigots 1-2 (dam wall) and 3-4 (back of the facility). Holds the beach at BEACH_TARGET: both wall spigots when the beach is short, both back spigots when it is long, otherwise a wall + back pair alternating every SPIG_ROT_H. A spigot commanded open with no flow for 3 scans is blocked (alarm) and replaced by the other one on its side. BEACH_EST: the daily survey corrected for level changes since. Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO, REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | T | LREAL |  |
+| input | ENABLE | BOOL |  |
+| input | BEACH_SURVEY | LREAL |  |
+| input | H | LREAL |  |
+| input | RESET | BOOL |  |
+| input | SFB1 | BOOL |  |
+| input | SFB2 | BOOL |  |
+| input | SFB3 | BOOL |  |
+| input | SFB4 | BOOL |  |
+| parameter | H_OP | LREAL | 6.0 |
+| parameter | BEACH0 | LREAL | 220.0 |
+| parameter | BEACH_K | LREAL | 20.0 |
+| parameter | BEACH_TARGET | LREAL | 100.0 |
+| parameter | BEACH_BAND | LREAL | 5.0 |
+| parameter | BEACH_HYST | LREAL | 2.0 |
+| parameter | SPIG_ROT_H | LREAL | 12.0 |
+| output | S1 | BOOL |  |
+| output | S2 | BOOL |  |
+| output | S3 | BOOL |  |
+| output | S4 | BOOL |  |
+| output | SPIGOT_BLOCKED | BOOL |  |
+| output | BEACH_LOW | BOOL |  |
+| output | BEACH_EST | LREAL |  |
+| internal | blocked | ARRAY[0..3] OF BOOL |  |
+| internal | miss | ARRAY[0..3] OF INT |  |
+| internal | cmd | ARRAY[0..3] OF BOOL |  |
+| internal | alt | INT | 0 |
+| internal | next_rot | LREAL | 0.0 |
+| internal | survey_last | LREAL | -1.0 |
+| internal | dep_est | LREAL | 0.0 |
+| temp | i | INT |  |
+| temp | side | INT |  |
+| temp | a | INT |  |
+| temp | b | INT |  |
+| temp | n_open | INT |  |
+| temp | fbk | ARRAY[0..3] OF BOOL |  |
+| temp | want | ARRAY[0..3] OF BOOL |  |
+
+## DesignBasisGuard
+
+Alarm while the pond is above its maximum operating level MOL, i.e. while the design storm allowance is not all there (resets 0.05 m below MOL). Recovery is done by level control and the optimizer. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | H | LREAL |  |
+| input | MOL | LREAL |  |
+| input | LEVEL_OK | BOOL |  |
+| output | ABOVE_MOL | BOOL |  |
+| output | MARGIN | LREAL |  |
+
 ## DrawdownGuard
 
-The maximum drawdown rate (m/day) as a flow ceiling: Q <= Qin + DD_MARGIN x limit x pond area. Limit = MAX_DD, or MAX_DD_AMBER with pore pressure above amber, doubled above the HH level (overtopping risk has priority). The ceiling applies once the pond falls faster than DD_ENGAGE x limit. Events: REQ -> ALGORITHM REQ -> CNF
+The maximum drawdown rate (m/day) as a flow ceiling: Q <= Qin + DD_MARGIN x limit x pond area. Limit = DD_MAX (life stage, LifecycleManager), or the lower of it and MAX_DD_AMBER with pore pressure above amber, doubled above the HH level (overtopping risk has priority). The ceiling applies once the pond falls faster than DD_ENGAGE x limit. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -95,6 +209,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | AMBER | BOOL |  |
 | input | HH | BOOL |  |
 | input | H | LREAL |  |
+| input | DD_MAX | LREAL | 0.30 |
 | parameter | A0 | LREAL | 300000.0 |
 | parameter | A1 | LREAL | 50000.0 |
 | parameter | MAX_DD | LREAL | 0.30 |
@@ -105,6 +220,50 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | output | LIMITING | BOOL |  |
 | temp | dd | LREAL |  |
 | temp | ceiling | LREAL |  |
+
+## EventLog
+
+Audit trail for the HMI and the generated report: every new alarm (rising edge of a bit in WORD1 = AlarmPack, WORD2 = AlarmPack2) becomes an event (time, code); code = bit number, + 32 for WORD2. A 32-event ring buffer; the last 5 events (newest first) and the running count go to the HMI event list. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | T | LREAL |  |
+| input | WORD1 | DWORD |  |
+| input | WORD2 | DWORD |  |
+| output | COUNT | DINT |  |
+| output | LAST_T | LREAL |  |
+| output | LAST_CODE | INT | -1 |
+| output | E_T | ARRAY[0..4] OF LREAL |  |
+| output | E_CODE | ARRAY[0..4] OF INT |  |
+| internal | prev1 | DWORD | 0 |
+| internal | prev2 | DWORD | 0 |
+| internal | bt | ARRAY[0..31] OF LREAL |  |
+| internal | bc | ARRAY[0..31] OF INT |  |
+| internal | head | INT | 0 |
+| temp | w | INT |  |
+| temp | i | INT |  |
+| temp | k | INT |  |
+| temp | j | INT |  |
+| temp | a | DWORD |  |
+| temp | b | DWORD |  |
+| temp | ba | DWORD |  |
+| temp | bb | DWORD |  |
+| temp | code | INT |  |
+
+## GateBase
+
+The flow the operator expects without being asked, around which ApprovalGate's normal band sits: plant demand in operation, the planned level-control outflow (LevelControl.Q) when no plant is running. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | DEMAND | LREAL |  |
+| input | LQ | LREAL |  |
+| input | PLANT_ON | BOOL | TRUE |
+| output | Q | LREAL |  |
 
 ## HighLevelInterlock
 
@@ -167,7 +326,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 ## InspectionScheduler
 
-Inspection-priority score (0-100) and the required manual dam inspection interval. A surveillance prioritisation tool, NOT a liquefaction model. It adds up the monitored warning signs: pore-pressure level and 24 h rise (wall and foundation), beach length, recent and forecast rain, loading (drawdown close to its limit, level above its limit), monitoring health. An earthquake above EQ_PGA_G forces Red until the next inspection. Bands GREEN 0 / YELLOW 1 / ORANGE 2 / RED 3: escalation is immediate, stepping down needs the score BAND_HYST below the threshold for BAND_OFF_DELAY_S (alarm-management off-delay, no flapping). The worst band since the last inspection sets when the next one is due. DONE (HMI "inspection done" button) restarts the countdown. Every weight and threshold is a placeholder for the engineer of record. Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
+Inspection-priority score (0-100) and the required manual dam inspection interval. A surveillance prioritisation tool, NOT a liquefaction model. It adds up the monitored warning signs: pore-pressure level and 24 h rise (wall and foundation), beach length, recent and forecast rain, seepage and slow-trend warnings, loading (drawdown close to its limit, level above its limit), monitoring health. A new earthquake brings the inspection forward to INSP_RED_H whatever the band. An earthquake above EQ_PGA_G forces Red until the next inspection. Bands GREEN 0 / YELLOW 1 / ORANGE 2 / RED 3: escalation is immediate, stepping down needs the score BAND_HYST below the threshold for BAND_OFF_DELAY_S (alarm-management off-delay, no flapping). The worst band since the last inspection sets when the next one is due. DONE (HMI "inspection done" button) restarts the countdown. Every weight and threshold is a placeholder for the engineer of record. Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO, REQ -> CNF
 
@@ -191,6 +350,12 @@ Events: INIT -> INITO, REQ -> CNF
 | input | FC_RAIN72 | LREAL |  |
 | input | FC_FRESH | BOOL |  |
 | input | DONE | BOOL |  |
+| input | BEACH | LREAL | 100.0 |
+| input | DD_MAX | LREAL | 0.30 |
+| input | SEEP_WARN | BOOL |  |
+| input | TREND_WARN | BOOL |  |
+| input | ABOVE_MOL | BOOL |  |
+| input | GREEN_S | LREAL | 604800.0 |
 | parameter | DT | LREAL | 300.0 |
 | parameter | H_MAX | LREAL | 8.0 |
 | parameter | PP_REF_FOUND | LREAL | 31.392 |
@@ -226,6 +391,9 @@ Events: INIT -> INITO, REQ -> CNF
 | parameter | INSP_ORANGE_H | LREAL | 12.0 |
 | parameter | INSP_RED_H | LREAL | 1.0 |
 | parameter | INSP_RED_REPEAT_H | LREAL | 6.0 |
+| parameter | W_SEEPAGE | LREAL | 15.0 |
+| parameter | W_TREND | LREAL | 15.0 |
+| parameter | W_BASIS | LREAL | 0.0 |
 | output | SCORE | LREAL |  |
 | output | BAND | INT |  |
 | output | DUE_T | LREAL |  |
@@ -267,10 +435,12 @@ Events: INIT -> INITO, REQ -> CNF
 | temp | ru_f_ok | BOOL |  |
 | temp | dd_limit | LREAL |  |
 | temp | fc | LREAL |  |
+| temp | s_new | LREAL |  |
+| temp | eq_new | BOOL |  |
 
 ## LevelControl
 
-Filtered level (first-order, LC_TAU_S) and the conventional proportional level-control flow request: Q = demand + LC_GAIN x (filtered level - operating level). Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
+Filtered level (first-order, LC_TAU_S) and the conventional proportional level-control flow request: Q = demand + planned flow + LC_GAIN x (filtered level - level target). The target H_SP and the planned flow Q_FF (closure dewatering) come from LifecycleManager; in operation H_SP = H_OP and Q_FF = 0. Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO, REQ -> CNF
 
@@ -278,6 +448,8 @@ Events: INIT -> INITO, REQ -> CNF
 |---|---|---|---|
 | input | H | LREAL |  |
 | input | DEMAND | LREAL |  |
+| input | H_SP | LREAL | 6.0 |
+| input | Q_FF | LREAL |  |
 | parameter | DT | LREAL | 300.0 |
 | parameter | H_OP | LREAL | 6.0 |
 | parameter | LC_TAU_S | LREAL | 1800.0 |
@@ -330,6 +502,60 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | mn | LREAL |  |
 | temp | frozen | BOOL |  |
 
+## LifecycleManager
+
+Life stage -> the settings in force. PHASE_REQ comes from the data list (0 operation, 1 care & maintenance, 2 closure, 3 post-closure); a change is adopted only when the operator confirms it on the HMI (CONFIRM). Sets the maximum operating level MOL (keeps the design storm allowance), the level target H_SP (closure: dewatering curve from the level at the start of closure), the drawdown limit, the planned dewatering flow Q_FF (after a storm in care & maintenance or closure: back under MOL at MOL_RECOVER_FRAC of the slope limit) and which equipment runs. MOL_REDUCE (piping / pressure-trend warning) lowers MOL and the target by MOL_REDUCE_M until the engineer clears it (CLEAR). Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | T | LREAL |  |
+| input | PHASE_REQ | INT |  |
+| input | CONFIRM | BOOL |  |
+| input | MOL_REDUCE | BOOL |  |
+| input | CLEAR | BOOL |  |
+| input | H | LREAL |  |
+| parameter | H_OP | LREAL | 6.0 |
+| parameter | MAX_DD | LREAL | 0.30 |
+| parameter | MOL_OP | LREAL | 6.5 |
+| parameter | MOL_CM | LREAL | 6.5 |
+| parameter | CLOSURE_H_FINAL | LREAL | 3.5 |
+| parameter | CLOSURE_RATE | LREAL | 0.05 |
+| parameter | CLOSURE_DD | LREAL | 0.15 |
+| parameter | MOL_MARGIN | LREAL | 0.3 |
+| parameter | MOL_PC | LREAL | 6.0 |
+| parameter | MOL_REDUCE_M | LREAL | 0.5 |
+| parameter | INSP_GREEN_H | LREAL | 168.0 |
+| parameter | MANUAL_VISIT_DAYS | LREAL | 90.0 |
+| parameter | MOL_RECOVER_FRAC | LREAL | 0.9 |
+| parameter | LC_GAIN | LREAL | 0.5 |
+| parameter | A0 | LREAL | 300000.0 |
+| parameter | A1 | LREAL | 50000.0 |
+| parameter | DECANT_IN_OPERATION | BOOL | FALSE |
+| output | PHASE | INT | -1 |
+| output | PHASE_PENDING | BOOL |  |
+| output | PROMPT_T | LREAL |  |
+| output | MOL | LREAL | 6.5 |
+| output | H_SP | LREAL | 6.0 |
+| output | DD_MAX | LREAL | 0.30 |
+| output | Q_FF | LREAL |  |
+| output | INSP_GREEN_S | LREAL | 604800.0 |
+| output | PLANT_ON | BOOL | TRUE |
+| output | PUMPS_ON | BOOL | TRUE |
+| output | DECANT_ON | BOOL | TRUE |
+| output | DEPOSITION_ON | BOOL | TRUE |
+| output | TREAT_ON | BOOL |  |
+| output | OPT_ON | BOOL | TRUE |
+| output | TREND_ON | BOOL |  |
+| output | REDUCED | BOOL |  |
+| internal | closure_t0 | LREAL | 0.0 |
+| internal | closure_h0 | LREAL | 6.0 |
+| internal | pending | BOOL | FALSE |
+| internal | reduced | BOOL | FALSE |
+| temp | ph | INT |  |
+| temp | tgt | LREAL |  |
+
 ## MakeupValveControl
 
 PI control of the plant process-water tank level with the make-up water valve (conditional-integration anti-windup). The setpoint sits below the level where the contingency pond returns water, so banked water is used before bought water. Events: REQ -> ALGORITHM REQ -> CNF
@@ -366,6 +592,30 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | output | Q_REQ | LREAL |  |
 | output | FORECAST_CAPACITY | BOOL |  |
 | output | OPTIMIZER_STALE | BOOL |  |
+
+## OutflowAllocator
+
+Splits the pond outflow requested by TSF_WaterControl between the reclaim pumps and the gravity decant. STATUS (before TSF_WaterControl): outlet capacity CAP = pumps (if this stage uses them) + decant (head over the inlet x what DecantControl says the decant really delivers). REQ: while the plant runs the pumps feed it first; otherwise the decant goes first (no power) and the pumps take the rest. Events: STATUS -> ALGORITHM STATUS -> STATUSO; REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), STATUS -> STATUSO, REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | PUMP_CAP | LREAL |  |
+| input | H | LREAL |  |
+| input | PUMPS_ON | BOOL |  |
+| input | DECANT_ON | BOOL |  |
+| input | PLANT_ON | BOOL |  |
+| input | DEC_FACTOR | LREAL | 1.0 |
+| input | Q_REQ | LREAL |  |
+| parameter | DEC_K | LREAL | 0.707 |
+| parameter | DEC_INLET | LREAL | 4.0 |
+| output | CAP | LREAL |  |
+| output | DEC_CAP | LREAL |  |
+| output | Q_PUMP_SP | LREAL |  |
+| output | Q_DEC_SP | LREAL |  |
+| temp | pc | LREAL |  |
+| temp | q | LREAL |  |
 
 ## PiezoCheck
 
@@ -529,6 +779,207 @@ Events: INIT -> INITO, REQ -> CNF
 | temp | a_ | LREAL |  |
 | temp | lv | LREAL |  |
 | temp | a_est | LREAL |  |
+
+## SeepageControl
+
+Toe sump pumps: lead pump starts at SUMP_ON, both at SUMP_HH, stop at SUMP_OFF; the lead alternates. A pump commanded on that does not run for 2 scans, or reports unavailable, is a fault: the other takes over at once. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | SUMP | LREAL |  |
+| input | RFB1 | BOOL |  |
+| input | RFB2 | BOOL |  |
+| input | AV1 | BOOL | TRUE |
+| input | AV2 | BOOL | TRUE |
+| input | RESET | BOOL |  |
+| parameter | SUMP_ON | LREAL | 0.6 |
+| parameter | SUMP_HH | LREAL | 0.8 |
+| parameter | SUMP_OFF | LREAL | 0.2 |
+| parameter | SUMP_HYST | LREAL | 0.1 |
+| output | P1 | BOOL |  |
+| output | P2 | BOOL |  |
+| output | PUMP_FAULT | BOOL |  |
+| output | SUMP_HIGH | BOOL |  |
+| output | OVERFLOW | BOOL |  |
+| internal | lead | INT | 0 |
+| internal | n_on | INT | 0 |
+| internal | fault | ARRAY[0..1] OF BOOL |  |
+| internal | miss | ARRAY[0..1] OF INT |  |
+| internal | cmd | ARRAY[0..1] OF BOOL |  |
+| temp | i | INT |  |
+| temp | j | INT |  |
+| temp | k | INT |  |
+| temp | fbk | ARRAY[0..1] OF BOOL |  |
+| temp | av | ARRAY[0..1] OF BOOL |  |
+
+## SeepageMonitor
+
+Expected seepage from the pond level vs the measured seepage, and turbidity. Measured / expected above SEEP_RATIO_WARN for SEEP_WARN_H = ANOMALY; turbidity above TURB_WARN = TURB_HIGH. Either asks for an inspection and takes head off the dam (LifecycleManager.MOL_REDUCE); both together = PIPING warning. RESET (engineer, after a repair) accepts the current seepage as the new normal. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | H | LREAL |  |
+| input | LEVEL_OK | BOOL |  |
+| input | SEEP | LREAL |  |
+| input | TURB | LREAL |  |
+| input | RESET | BOOL |  |
+| parameter | DT | LREAL | 300.0 |
+| parameter | SEEP_K | LREAL | 0.015 |
+| parameter | SEEP_H0 | LREAL | 4.0 |
+| parameter | SEEP_RATIO_WARN | LREAL | 1.3 |
+| parameter | SEEP_WARN_H | LREAL | 6.0 |
+| parameter | TURB_WARN | LREAL | 25.0 |
+| parameter | TURB_HYST | LREAL | 3.0 |
+| output | RATIO | LREAL | 1.0 |
+| output | ANOMALY | BOOL |  |
+| output | TURB_HIGH | BOOL |  |
+| output | PIPING | BOOL |  |
+| output | WARN | BOOL |  |
+| output | RATIO_OK | BOOL | TRUE |
+| internal | ratio_f | LREAL | 1.0 |
+| internal | base | LREAL | 1.0 |
+| internal | over | INT | 0 |
+| temp | expected | LREAL |  |
+| temp | r | LREAL |  |
+| temp | ok | BOOL |  |
+
+## SpillwayMonitor
+
+Post-closure: the pond is over the spillway crest but the spillway carries less than half of what the head should give, for 6 scans = BLOCKED (debris). RESET after the crew has cleared it. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | H | LREAL |  |
+| input | SPILL_FLOW | LREAL |  |
+| input | ENABLE | BOOL |  |
+| input | RESET | BOOL |  |
+| parameter | SPILL_CREST | LREAL | 5.5 |
+| parameter | SPILL_K | LREAL | 17.0 |
+| output | BLOCKED | BOOL |  |
+| internal | count | INT | 0 |
+| temp | head | LREAL |  |
+| temp | expected | LREAL |  |
+
+## SurveillanceStatus
+
+The agent's view of the facility for the HMI overview: GREEN 0 / YELLOW 1 / ORANGE 2 / RED 3 per subsystem (design basis, dam wall pressure, seepage, beach, equipment, instruments), the overall status (including the inspection band) and a packed STATUS_WORD (2 bits each, overall in bits 12-13). Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | H | LREAL |  |
+| input | MOL | LREAL |  |
+| input | ABOVE_MOL | BOOL |  |
+| input | AMBER | BOOL |  |
+| input | RED | BOOL |  |
+| input | TREND_WARN | BOOL |  |
+| input | SUMP_HIGH | BOOL |  |
+| input | TURB_HIGH | BOOL |  |
+| input | SEEP_ANOMALY | BOOL |  |
+| input | SUMP_OVERFLOW | BOOL |  |
+| input | BEACH | LREAL |  |
+| input | PUMP_FAULT | BOOL |  |
+| input | OVERPRESSURE | BOOL |  |
+| input | SPIGOT_BLOCKED | BOOL |  |
+| input | DECANT_BLOCKED | BOOL |  |
+| input | SUMP_PUMP_FAULT | BOOL |  |
+| input | SPILL_BLOCKED | BOOL |  |
+| input | L1_FAULT | BOOL |  |
+| input | L2_FAULT | BOOL |  |
+| input | LEVEL_LOST | BOOL |  |
+| input | PP_LOST | BOOL |  |
+| input | INSP_BAND | INT |  |
+| parameter | H_HH | LREAL | 7.7 |
+| parameter | H_MAX | LREAL | 8.0 |
+| parameter | BEACH_TARGET | LREAL | 100.0 |
+| parameter | BEACH_BAND | LREAL | 5.0 |
+| parameter | MIN_BEACH | LREAL | 60.0 |
+| output | ST_BASIS | INT |  |
+| output | ST_WALL | INT |  |
+| output | ST_SEEP | INT |  |
+| output | ST_BEACH | INT |  |
+| output | ST_EQUIP | INT |  |
+| output | ST_INSTR | INT |  |
+| output | ST_OVERALL | INT |  |
+| output | STATUS_WORD | DWORD |  |
+| temp | n | INT |  |
+
+## TreatmentControl
+
+Treatment feed valve (care & maintenance, closure): treat the water in the contingency / closure pond at up to TREAT_CAP but never past the daily discharge permit. Near empty it drains the pond with a 1 h time constant, so the flow settles to the inflow instead of the valve cycling. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | ENABLE | BOOL |  |
+| input | CP_FRAC | LREAL |  |
+| input | TREATED_TODAY | LREAL |  |
+| parameter | DT | LREAL | 300.0 |
+| parameter | TREAT_CAP | LREAL | 0.4 |
+| parameter | PERMIT_M3_DAY | LREAL | 30000.0 |
+| parameter | CP_CAP | LREAL | 1000000.0 |
+| output | POS | LREAL |  |
+| output | PERMIT_REACHED | BOOL |  |
+| temp | remaining | LREAL |  |
+| temp | rate | LREAL |  |
+
+## TrendMonitor
+
+Slow trends: 7-day least-squares slope (per day) of (a) the wall pore-pressure ratio left after the part the pond level and recent rain explain (expected pressure: KP per m of pond plus K_INF per mm of infiltrating rain, rain memory TAU_INF_H, piezometer lag TAU_PP_H; the engineer of record's calibration) and (b) the seepage ratio. A sustained rise (a clogged drain, internal erosion) is a warning a weekly review or a quarterly visit would catch late. Needs 3 days of hourly samples. RESET restarts the window (after a repair). Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | ENABLE | BOOL |  |
+| input | RU | LREAL |  |
+| input | H | LREAL |  |
+| input | SEEP_RATIO | LREAL |  |
+| input | RAIN | LREAL |  |
+| input | SEEP_OK | BOOL | TRUE |
+| input | RESET | BOOL |  |
+| parameter | DT | LREAL | 300.0 |
+| parameter | KP | LREAL | 0.55 |
+| parameter | PP_REF | LREAL | 43.164 |
+| parameter | TAU_PP_H | LREAL | 36.0 |
+| parameter | K_INF | LREAL | 0.011 |
+| parameter | TAU_INF_H | LREAL | 48.0 |
+| parameter | TREND_RU_PER_DAY | LREAL | 0.003 |
+| parameter | TREND_SEEP_PER_DAY | LREAL | 0.02 |
+| output | RU_SLOPE | LREAL |  |
+| output | SEEP_SLOPE | LREAL |  |
+| output | WARN | BOOL |  |
+| internal | rb | ARRAY[0..167] OF LREAL |  |
+| internal | sb | ARRAY[0..167] OF LREAL |  |
+| internal | pp_exp | LREAL | 32.373 |
+| internal | r_mem | LREAL | 0.0 |
+| internal | lag_init | BOOL | FALSE |
+| internal | head | INT | 0 |
+| internal | count | INT | 0 |
+| internal | scan_in_hour | INT | 0 |
+| internal | seep_n | INT | 0 |
+| temp | k | INT |  |
+| temp | i | INT |  |
+| temp | n | INT |  |
+| temp | start | INT |  |
+| temp | xm | LREAL |  |
+| temp | sr | LREAL |  |
+| temp | ss | LREAL |  |
+| temp | rm | LREAL |  |
+| temp | sm | LREAL |  |
+| temp | sxx | LREAL |  |
+| temp | sxr | LREAL |  |
+| temp | sxs | LREAL |  |
+| temp | dx | LREAL |  |
+| temp | resid | LREAL |  |
 
 ## Watchdog
 

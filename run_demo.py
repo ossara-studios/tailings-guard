@@ -13,6 +13,8 @@
   python run_demo.py --port-kit       regenerate the EAE port kit (params, interfaces, nodes, data list, vectors)
   python run_demo.py --st-check       run every scenario from the Structured Text in eae/fb (about 2 min)
   python run_demo.py --weather FILE   replay an hourly weather record (CSV) instead of the design storm
+  python run_demo.py --life           life stages: manual routine vs agent, routine seasons + slips (~1 min)
+  python run_demo.py --hmi-mockups    draw the HMI mock-ups in eae/hmi/ from reference runs
 """
 import argparse
 import csv
@@ -189,18 +191,28 @@ def cmd_selftest():
         print(f"  [{'PASS' if cond else 'FAIL'}] {name}" + (f"  ({detail})" if detail else ""))
 
     print("Self-test")
-    # row layout: plant.LOG_HEADER (0-14) + mode, approval_pending, alarms, insp_score, insp_band
-    Q, QSET, DEM, PDIS, NRUN, MODE, ALM, BAND = 5, 6, 7, 12, 14, 15, 17, 19
+    # row layout: plant.LOG_HEADER + mode, approval_pending, alarms, insp_score, insp_band
+    from tsf.plant import LOG_HEADER
+    col = {n: i for i, n in enumerate(LOG_HEADER)}
+    Q, QSET, DEM, PDIS, NRUN = col["q_pump"], col["q_set"], col["demand"], col["p_disch_kpa"], col["pumps_running"]
+    MODE, ALM, BAND = len(LOG_HEADER), len(LOG_HEADER) + 2, len(LOG_HEADER) + 4
+
+    def balances(label, pl):
+        err = (pl.V - pl.V0) - (pl.slurry_in + pl.runoff_in - pl.evap - pl.seeped - pl.pumped - pl.spill
+                                - pl.decanted - pl.seep_collected + pl.sump_returned - pl.spillway_out)
+        check(f"pond water balance closes ({label})", abs(err) < 1.0, f"error {err:.3f} m3")
+        err2 = (pl.tank - pl.tank0) - (pl.to_tank + pl.cp_returned + pl.makeup - pl.draw - pl.tank_over)
+        check(f"plant tank balance closes ({label})", abs(err2) < 1.0, f"error {err2:.3f} m3")
+        err3 = (pl.cp - pl.cp0) - (pl.to_cp + pl.decanted - pl.treated - pl.cp_returned - pl.cp_spill)
+        check(f"contingency pond balance closes ({label})", abs(err3) < 1.0, f"error {err3:.3f} m3")
+        err4 = pl.demand_total - (pl.draw + pl.shortfall)
+        check(f"plant water supplied + shortfall = demand ({label})", abs(err4) < 1.0, f"error {err4:.3f} m3")
+        err5 = (pl.sump - pl.sump0) - (pl.seep_collected - pl.sump_returned - pl.sump_overflow)
+        check(f"seepage sump balance closes ({label})", abs(err5) < 1.0, f"error {err5:.3f} m3")
+
     for st in ("fixed_rules", "reactive", "predictive"):
         r, rows, pl, site = run_full("S2_extreme_storm", st)
-        err = (pl.V - pl.V0) - (pl.slurry_in + pl.runoff_in - pl.evap - pl.seeped - pl.pumped - pl.spill)
-        check(f"pond water balance closes ({st})", abs(err) < 1.0, f"error {err:.3f} m3")
-        err2 = (pl.tank - pl.tank0) - (pl.to_tank + pl.cp_returned + pl.makeup - pl.draw - pl.tank_over)
-        check(f"plant tank balance closes ({st})", abs(err2) < 1.0, f"error {err2:.3f} m3")
-        err3 = (pl.cp - pl.cp0) - (pl.to_cp - pl.cp_returned - pl.cp_spill)
-        check(f"contingency pond balance closes ({st})", abs(err3) < 1.0, f"error {err3:.3f} m3")
-        err4 = pl.demand_total - (pl.draw + pl.shortfall)
-        check(f"plant water supplied + shortfall = demand ({st})", abs(err4) < 1.0, f"error {err4:.3f} m3")
+        balances(st, pl)
     r, rows, pl, site = run_full("S2_extreme_storm", "predictive")
     hh = [x for x in rows if x[MODE] == "HH"]
     check("HH interlock runs the pump station at full capacity", hh and all(x[Q] >= 2.0 - 1e-9 for x in hh),
@@ -270,8 +282,65 @@ def cmd_selftest():
         good &= pack.WORD == sum(1 << i for i, x in enumerate(flags) if x)
         good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
     check("AlarmPack.st packs the alarm word and display mode like the reference", good)
+    ok &= selftest_life(check, balances)
     print("ALL PASS" if ok else "SOME CHECKS FAILED")
     return ok
+
+
+def selftest_life(check, balances):
+    """Life-stage checks: balances in every stage, phase change needs approval, per-stage limits, each routine slip
+    found sooner by the agent than by the manual routine, workload adds up, Structured Text in every stage."""
+    from concurrent.futures import ProcessPoolExecutor
+    from tsf.scenarios import run_full, LIFE, SEASONS
+    from tsf import st_runtime
+    print("Life stages")
+    for scn in ("R_OP", "R_CM", "R_CL", "R_PC"):
+        for st in ("fixed_rules", "predictive"):
+            r, rows, pl, site = run_full(scn, st)
+            balances(f"{scn}, {st}", pl)
+    # phase change waits for the operator: T_PHASE asks for closure on day 5
+    r, rows, pl, site = run_full("T_PHASE", "predictive", overrides=dict(operator_delay_h=6.0))
+    asked = 5.0
+    ok_t = site.phase_confirm_t[0] / 86400 if site.phase_confirm_t else None
+    check("stage change waits for the operator's approval (LifecycleManager)",
+          site.lcm.PHASE == 2 and ok_t is not None and ok_t >= asked + 6.0 / 24 - 1e-6,
+          f"asked on day {asked}, approved day {ok_t:.2f}" if ok_t else "never approved")
+    # closure: level target follows the dewatering curve, slope limit respected
+    r, rows, pl, site = run_full("R_CL", "predictive")
+    rm = _life_metrics(("R_CL", "fixed_rules"))
+    check("closure: the agent keeps the slope limit far better than the manual routine",
+          r["drawdown_breach_h"] < 0.1 * rm["drawdown_breach_h"],
+          f"breach agent {r['drawdown_breach_h']} h, manual {rm['drawdown_breach_h']} h")
+    check("closure: discharge within the daily permit (agent)", r["over_permit_m3"] == 0, f"{r['over_permit_m3']} m3")
+    check("closure: no untreated release (agent)", r["untreated_release_m3"] == 0, f"{r['untreated_release_m3']} m3")
+    # each slip is found sooner by the agent
+    slips = [k for k in LIFE if k not in SEASONS]
+    jobs = [(k, st) for k in slips for st in ("fixed_rules", "predictive")]
+    with ProcessPoolExecutor() as ex:
+        res = dict(zip(jobs, ex.map(_life_metrics, jobs)))
+    fmt = lambda x: "not found" if x is None else f"{x:.1f} h"
+    for k in slips:
+        dm, da = res[(k, "fixed_rules")]["detection_delay_h"], res[(k, "predictive")]["detection_delay_h"]
+        for fault in sorted(set(dm) | set(da)):
+            m, a = dm.get(fault), da.get(fault)
+            check(f"{k}: {fault} found sooner by the agent", a is not None and (m is None or a < m),
+                  f"manual {fmt(m)}, agent {fmt(a)}")
+    for k in ("R_OP", "R_CM", "R_CL"):
+        m, a = _life_metrics((k, "fixed_rules")), _life_metrics((k, "predictive"))
+        tasks = sum(v for v in m["workload_tasks"].values())
+        check(f"{k}: workload adds up and the agent needs fewer hours", abs(tasks - m["workload_h"]) < 0.05
+              and a["workload_h"] < m["workload_h"], f"manual {m['workload_h_per_week']} h/week, "
+              f"agent {a['workload_h_per_week']} h/week")
+    for scn in ("T_PHASE", "R_CL", "PC3_spillway_debris"):
+        r_py, rows_py, _, _ = run_full(scn, "predictive")
+        r_st, rows_st, _, _ = run_full(scn, "predictive", fb_factory=st_runtime.factory)
+        check(f"Structured Text in eae/fb reproduces the reference on every scan ({scn})", rows_st == rows_py)
+    return True
+
+
+def _life_metrics(job):
+    from tsf.scenarios import run_full
+    return run_full(*job)[0]
 
 
 def cmd_sensitivity():
@@ -335,21 +404,54 @@ def cmd_port_kit():
     return ok
 
 
+def _st_same(job):
+    from tsf import st_runtime
+    from tsf.scenarios import run_full
+    scn, st = job
+    r_py, rows_py, _, _ = run_full(scn, st)
+    r_st, rows_st, _, _ = run_full(scn, st, fb_factory=st_runtime.factory)
+    return rows_st == rows_py and r_st == r_py
+
+
 def cmd_st_check():
     need("numpy")
-    from tsf import st_runtime
-    from tsf.scenarios import run, run_full, SCENARIOS
+    from concurrent.futures import ProcessPoolExecutor
+    from tsf.scenarios import SCENARIOS, LIFE
+    jobs = [(scn, st) for scn in SCENARIOS for st in ("reactive", "predictive")] + [(scn, "predictive") for scn in LIFE]
     bad = 0
-    for scn in SCENARIOS:
-        for st in ("reactive", "predictive"):
-            r_py, rows_py = run(scn, st)
-            r_st, rows_st, _, _ = run_full(scn, st, fb_factory=st_runtime.factory)
-            same = rows_st == rows_py and r_st == r_py
+    with ProcessPoolExecutor() as ex:
+        for (scn, st), same in zip(jobs, ex.map(_st_same, jobs)):
             bad += not same
-            print(f"  {'same' if same else 'DIFFERENT'}  {scn:24s} {st}", flush=True)
-    print("All runs driven by eae/fb/*.st match the Python reference exactly." if not bad
+            print(f"  {'same' if same else 'DIFFERENT'}  {scn:26s} {st}", flush=True)
+    print(f"All {len(jobs)} runs driven by eae/fb/*.st match the Python reference exactly." if not bad
           else f"{bad} runs differ.")
     return not bad
+
+
+def cmd_life():
+    need("numpy", "matplotlib")
+    from tsf import life
+    t0 = time.time()
+    print("Life stages: routine seasons and routine slips, manual routine vs agent (runs in parallel) ...",
+          flush=True)
+    res, figs = life.build()
+    for k in list(life.STAGE) + life.SLIPS:
+        m, a = res[k][life.MANUAL]["r"], res[k][life.AGENT]["r"]
+        det = ", ".join(f"{f} {m['detection_delay_h'].get(f)} -> {a['detection_delay_h'].get(f)} h"
+                        for f in a["detection_delay_h"])
+        print(f"  {k:26s} workload {m['workload_h_per_week']:5.1f} -> {a['workload_h_per_week']:5.1f} h/week"
+              f"   release {m['untreated_release_m3']:>7,} -> {a['untreated_release_m3']:>5,} m3   {det}")
+    print(f"Done in {time.time() - t0:.0f} s. Start with results/life/summary.md, results/life/life_*.png and "
+          "docs/FAILURE_CATALOGUE.md")
+    return True
+
+
+def cmd_hmi_mockups():
+    need("numpy", "matplotlib")
+    from tsf import hmi_mockups
+    for path in hmi_mockups.build():
+        print(f"Written {path}")
+    return True
 
 
 def cmd_compare(a):
@@ -371,6 +473,8 @@ def main():
     ap.add_argument("--operator-delay-h", type=float, default=None,
                     help="compare: reference operator response time (0 = EAE with APPROVE wired TRUE)")
     ap.add_argument("--port-kit", action="store_true", help="regenerate the EAE port kit files in eae/")
+    ap.add_argument("--life", action="store_true", help="life stages: manual routine vs agent")
+    ap.add_argument("--hmi-mockups", action="store_true", help="draw the HMI mock-ups in eae/hmi/ from reference runs")
     ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
     ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
     ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
@@ -398,6 +502,10 @@ def main():
         sys.exit(0 if cmd_port_kit() else 1)
     if a.st_check:
         sys.exit(0 if cmd_st_check() else 1)
+    if a.life:
+        sys.exit(0 if cmd_life() else 1)
+    if a.hmi_mockups:
+        sys.exit(0 if cmd_hmi_mockups() else 1)
     if a.weather:
         return cmd_weather(a.weather)
     cmd_run(a.scenarios)

@@ -30,6 +30,7 @@ echo "Installing / checking packages ..."
 if [ $# -eq 0 ]; then
   "$VPY" run_demo.py --selftest
   "$VPY" run_demo.py
+  "$VPY" run_demo.py --life
 else
   "$VPY" run_demo.py "$@"
 fi

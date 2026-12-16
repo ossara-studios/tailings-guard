@@ -6,6 +6,7 @@
   eae/data/<scenario>.csv     the data list (one row per 5-min scan)
   eae/data/DataReplay_<scenario>.st   the data list as a DataReplay function block (array initialisation)
   eae/test_vectors/<FB>.csv   per-scan inputs and outputs of each block in the S2 reference run
+  eae/test_vectors/T_PHASE/   the same for a life-stage run (operation -> closure, every new block active)
 
 The .st files in eae/fb/ are written by hand and are the source of truth; the self-test runs them.
 """
@@ -22,10 +23,13 @@ EAE = ROOT / "eae"
 
 # who sets each parameter on a real site
 EOR_PREFIXES = ("min_free", "min_beach", "max_dd", "ru_", "h_hh", "h_alarm", "h_op", "insp_", "w_", "band_",
-                "eq_pga", "beach_design", "dd_", "cp_high", "dry_margin")
+                "eq_pga", "beach_design", "dd_", "cp_high", "dry_margin", "mol_", "closure_", "beach_target",
+                "beach_band", "turb_", "seep_ratio", "seep_warn", "trend_")
+ROUTINE_PREFIXES = ("wk_", "manual_", "heavy_rain")
 SITE_PREFIXES = ("A0", "A1", "crest", "catch", "runoff", "beach0", "beach_k", "n_pumps", "n_duty", "pump_", "static",
                  "friction", "shutoff", "p_trip", "tank_", "makeup_", "cp_cap", "cp_return", "h_min", "kp", "tau_",
-                 "k_inf", "eq_kpa", "slurry", "seep", "evap", "pan_k", "demand")
+                 "k_inf", "eq_kpa", "slurry", "seep", "evap", "pan_k", "demand", "spill_", "dec_", "sump_", "treat_",
+                 "permit", "beach_rate", "beach_dep", "beach_survey", "decant_")
 
 
 def _param_comments():
@@ -42,7 +46,9 @@ def write_params(path):
     rows = []
     for name in p.__dataclass_fields__:
         v = getattr(p, name)
-        who = ("engineer of record" if name.startswith(EOR_PREFIXES) else
+        who = ("routine assumption (offline comparison only; validate against an OMS manual)"
+               if name.startswith(ROUTINE_PREFIXES) else
+               "engineer of record" if name.startswith(EOR_PREFIXES) else
                "site design / equipment data" if name.startswith(SITE_PREFIXES) else "control design")
         rows.append([name.upper(), repr(v), notes.get(name, ""), who])
     for name, note in (("pp_ref", "kPa, wall piezometer reference pressure = 9.81 x KP x H_MAX"),
@@ -86,7 +92,7 @@ def write_interfaces(path):
 
 
 def write_nodes(path):
-    from .nodes import IN, OUT, REC, FAULT, INFO
+    from .nodes import IN, OUT, REC, FAULT, INFO, OUT2, IN2
     pins = {
         "Out.SimTime": "InflowEstimator.T, Watchdog.T, ApprovalGate.T, PumpStation.T, InspectionScheduler.T",
         "Out.L1": "TSF_WaterControl.L1 (LevelSensorCheck V1.X)", "Out.L2": "TSF_WaterControl.L2 (V2.X)",
@@ -113,12 +119,31 @@ def write_nodes(path):
         "In.EAELevel": "SafeModeEstimator.H", "In.EAECap": "PumpStation.CAP",
         "In.Mode": "TSF_WaterControl.DISPLAY_MODE (AlarmPack)", "In.AlarmWord": "TSF_WaterControl.ALARMS (AlarmPack)",
         "In.InspScore": "InspectionScheduler.SCORE", "In.InspBand": "InspectionScheduler.BAND",
+        "Out.SeepFlow": "SeepageMonitor.SEEP", "Out.Turb": "SeepageMonitor.TURB",
+        "Out.SumpFrac": "SeepageControl.SUMP", "Out.DecFlow": "DecantControl.DEC_FLOW (+ Out.Qpump -> QPUMP)",
+        "Out.DecPos": "HMI display (valve position feedback)", "Out.BeachSurvey": "DepositionControl.BEACH_SURVEY",
+        "Out.TreatFlow": "HMI display", "Out.TreatedToday": "TreatmentControl.TREATED_TODAY",
+        "Out.SpillFlow": "SpillwayMonitor.SPILL_FLOW", "Out.SumpRun1": "SeepageControl.RFB1",
+        "Out.SumpRun2": "SeepageControl.RFB2", "Out.SumpAvail1": "SeepageControl.AV1",
+        "Out.SumpAvail2": "SeepageControl.AV2", "Out.SpigFB1": "DepositionControl.SFB1",
+        "Out.SpigFB2": "DepositionControl.SFB2", "Out.SpigFB3": "DepositionControl.SFB3",
+        "Out.SpigFB4": "DepositionControl.SFB4", "Out.Phase": "HMI display (stage the model is running)",
+        "Out.SlurryOn": "HMI display",
+        "In.Phase": "DataReplay.PHASE (also LifecycleManager.PHASE_REQ)", "In.Spig1": "DepositionControl.S1",
+        "In.Spig2": "DepositionControl.S2", "In.Spig3": "DepositionControl.S3", "In.Spig4": "DepositionControl.S4",
+        "In.DecPos": "DecantControl.POS", "In.SumpRun1": "SeepageControl.P1", "In.SumpRun2": "SeepageControl.P2",
+        "In.TreatPos": "TreatmentControl.POS", "In.EAEPhase": "LifecycleManager.PHASE",
+        "In.EAEHsp": "LifecycleManager.H_SP", "In.EAEMol": "LifecycleManager.MOL", "In.EAEQff": "LifecycleManager.Q_FF",
+        "In.EAEOptOn": "LifecycleManager.OPT_ON", "In.AlarmWord2": "AlarmPack2.WORD",
+        "In.StatusWord": "SurveillanceStatus.STATUS_WORD", "In.EventCount": "EventLog.COUNT",
+        "In.EAECap": "OutflowAllocator.CAP",
     }
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["node id (ns = index of urn:ossara:tsf)", "type", "EAE direction", "EAE pin / use"])
-        for folder, spec, direction in (("Out", OUT, "OPCUA_READ"), ("Rec", REC, "OPCUA_READ"),
-                                        ("In", IN, "OPCUA_WRITE"), ("Fault", FAULT, "OPCUA_WRITE (HMI buttons)"),
+        for folder, spec, direction in (("Out", OUT, "OPCUA_READ #1"), ("Rec", REC, "OPCUA_READ #1"),
+                                        ("Out", OUT2, "OPCUA_READ #2"), ("In", IN, "OPCUA_WRITE #1"),
+                                        ("In", IN2, "OPCUA_WRITE #2"), ("Fault", FAULT, "OPCUA_WRITE (HMI buttons)"),
                                         ("Info", INFO, "OPCUA_READ (diagnostics)")):
             for name, vt in spec:
                 key = f"{folder}.{name}"
@@ -138,13 +163,15 @@ def write_datalist(scn, out_dir, record=None):
     lines = [f"FUNCTION_BLOCK DataReplay",
              f"(* Data list for {name}: {n} scans of {p.dt:g} s. Generated by run_demo.py --port-kit.",
              "   REQ outputs the next row (exogenous inputs for one scan) and advances; DONE at the end.",
-             "   Send RAIN, EVAP, DEMAND, SLURRY, STEP to the other blocks with SYMLINKMULTIVARSRC (names TSF.Rain,",
-             "   TSF.Evap, TSF.Demand, TSF.Slurry, TSF.Step) and receive them with SYMLINKMULTIVARDST.",
+             "   Send RAIN, EVAP, DEMAND, SLURRY, PHASE, STEP to the other blocks with SYMLINKMULTIVARSRC (names TSF.Rain,",
+             "   TSF.Evap, TSF.Demand, TSF.Slurry, TSF.Phase, TSF.Step) and receive them with SYMLINKMULTIVARDST.",
+             "   PHASE: 0 operation, 1 care & maintenance, 2 closure, 3 post-closure (LifecycleManager.PHASE_REQ).",
              "   Events: INIT -> ALGORITHM INIT -> INITO;  REQ -> ALGORITHM REQ -> CNF;  RESET -> ALGORITHM RESET -> RESETO *)",
              "VAR_OUTPUT", "    STEP : DINT;", "    RAIN : LREAL;", "    EVAP : LREAL;", "    DEMAND : LREAL;",
-             "    SLURRY : LREAL;", "    DONE : BOOL;", "END_VAR",
+             "    SLURRY : LREAL;", "    PHASE : INT;", "    DONE : BOOL;", "END_VAR",
              "VAR", f"    rain_l : ARRAY[0..{n - 1}] OF LREAL;", f"    evap_l : ARRAY[0..{n - 1}] OF LREAL;",
              f"    demand_l : ARRAY[0..{n - 1}] OF LREAL;", f"    slurry_l : ARRAY[0..{n - 1}] OF LREAL;",
+             f"    phase_l : ARRAY[0..{n - 1}] OF INT;",
              "    k : DINT := 0;", "END_VAR", "", "ALGORITHM INIT"]
     for i, r in enumerate(rows):
         if r["rain_mm_h"] != 0.0:
@@ -152,9 +179,12 @@ def write_datalist(scn, out_dir, record=None):
         lines.append(f"evap_l[{i}] := {r['evap_mm_d']!r};")
         lines.append(f"demand_l[{i}] := {r['demand']!r};")
         lines.append(f"slurry_l[{i}] := {r['slurry']!r};")
+        if r.get("phase", 0) != 0:
+            lines.append(f"phase_l[{i}] := {int(r['phase'])};")
     lines += ["k := 0;", "END_ALGORITHM", "", "ALGORITHM REQ",
               f"IF k < {n} THEN", "    STEP := k;", "    RAIN := rain_l[k];", "    EVAP := evap_l[k];",
-              "    DEMAND := demand_l[k];", "    SLURRY := slurry_l[k];", "    k := k + 1;", "END_IF;",
+              "    DEMAND := demand_l[k];", "    SLURRY := slurry_l[k];", "    PHASE := phase_l[k];", "    k := k + 1;",
+              "END_IF;",
               f"DONE := k >= {n};", "END_ALGORITHM", "", "ALGORITHM RESET", "k := 0;", "DONE := FALSE;",
               "END_ALGORITHM", "", "END_FUNCTION_BLOCK", ""]
     st_path = out_dir / f"DataReplay_{name}.st"
@@ -167,7 +197,8 @@ def check_datareplay(rows, st_path):
     blk = st_runtime.STBlock(st_runtime.FBDef(st_path), P())
     for r in rows:
         blk.run()
-        if (blk.RAIN, blk.EVAP, blk.DEMAND, blk.SLURRY) != (r["rain_mm_h"], r["evap_mm_d"], r["demand"], r["slurry"]):
+        if (blk.RAIN, blk.EVAP, blk.DEMAND, blk.SLURRY, blk.PHASE) != (r["rain_mm_h"], r["evap_mm_d"], r["demand"],
+                                                                      r["slurry"], r.get("phase", 0)):
             return False
     blk.run()
     return blk.DONE
@@ -220,7 +251,7 @@ def write_test_vectors(out_dir, scn="S2_extreme_storm"):
                 w.writerow([i, row[0], inst] + [repr(v) if isinstance(v, float) else v for v in row[2:]])
 
 
-def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design"), records=()):
+def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design", "T_PHASE", "R_CL"), records=()):
     EAE.mkdir(exist_ok=True)
     write_params(EAE / "params.csv")
     write_interfaces(EAE / "INTERFACES.md")
@@ -233,4 +264,5 @@ def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_des
         rows, st_path = write_datalist("S2_extreme_storm", EAE / "data", record=rec)
         ok &= check_datareplay(rows, st_path)
     write_test_vectors(EAE / "test_vectors")
+    write_test_vectors(EAE / "test_vectors" / "T_PHASE", "T_PHASE")
     return ok

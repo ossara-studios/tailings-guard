@@ -9,6 +9,8 @@ Each class is one basic function block, written so it maps 1:1 to Structured Tex
 TSF_WaterControl is the composite that wires the blocks in priority order. Constants come from
 params.P; in EAE they become CAT parameters (see eae/params.csv).
 """
+import math
+
 from .params import P
 
 # Level transmitter status (INT)
@@ -126,7 +128,7 @@ class LevelControl:
 
     def __init__(self, p: P):
         self.p = p
-        self.H, self.DEMAND = p.h_op, 0.0                     # inputs
+        self.H, self.DEMAND, self.H_SP, self.Q_FF = p.h_op, 0.0, p.h_op, 0.0   # inputs (H_SP, Q_FF: LifecycleManager)
         self.H_FILT, self.Q = p.h_op, 0.0                     # outputs
         self.h_filt = p.h_op
 
@@ -134,7 +136,7 @@ class LevelControl:
         p = self.p
         self.h_filt += (self.H - self.h_filt) * p.dt / (p.lc_tau_s + p.dt)
         self.H_FILT = self.h_filt
-        self.Q = self.DEMAND + p.lc_gain * (self.h_filt - p.h_op)
+        self.Q = self.DEMAND + self.Q_FF + p.lc_gain * (self.h_filt - self.H_SP)
 
 
 class PiezoCheck:
@@ -351,11 +353,12 @@ class DrawdownGuard:
     def __init__(self, p: P):
         self.p = p
         self.Q_IN, self.RATE, self.QIN, self.VALID, self.AMBER, self.HH, self.H = 0.0, 0.0, 0.0, False, False, False, 0.0
+        self.DD_MAX = p.max_dd                                # input: life-stage drawdown limit (LifecycleManager)
         self.Q_OUT, self.LIMITING = 0.0, False
 
     def run(self):
         p = self.p
-        dd = (p.max_dd_amber if self.AMBER else p.max_dd) * (2.0 if self.HH else 1.0)
+        dd = (min(p.max_dd_amber, self.DD_MAX) if self.AMBER else self.DD_MAX) * (2.0 if self.HH else 1.0)
         self.Q_OUT, self.LIMITING = self.Q_IN, False
         if self.VALID and self.RATE > p.dd_engage * dd:
             ceiling = self.QIN + p.dd_margin * dd * p.area(self.H) / 86400
@@ -425,6 +428,7 @@ class TSF_WaterControl:
         self.sel = make("LevelSelect", p)
         self.safe = make("SafeModeEstimator", p)
         self.lc = make("LevelControl", p)
+        self.gbase = make("GateBase", p)
         self.piezo = make("PiezoCheck", p)
         self.inflow = make("InflowEstimator", p)
         self.wd = make("Watchdog", p)
@@ -441,6 +445,7 @@ class TSF_WaterControl:
         self.CAP = self.DEMAND = self.CP_FRAC = self.REC_T = self.REC_Q = 0.0
         self.L1_OK = self.L2_OK = self.PP1_OK = self.PP2_OK = True
         self.REC_VALID = self.REC_INFEASIBLE = self.APPROVE = self.REJECT = False
+        self.H_SP, self.DD_MAX, self.PLANT_ON, self.Q_FF = p.h_op, p.max_dd, True, 0.0   # from LifecycleManager
         # outputs
         self.Q_SP, self.MODE, self.ALARMS = p.demand_mean, M_LEVEL_CONTROL, 0
         self.H, self.RU, self.RATE, self.QIN, self.QIN_VALID, self.PENDING = p.h_op, 0.0, 0.0, 0.0, False, False
@@ -457,7 +462,7 @@ class TSF_WaterControl:
         safe.LEVEL_OK, safe.H_MEAS, safe.RAIN, safe.QPUMP = sel.LEVEL_OK, sel.H_MEAS, self.RAIN, self.QPUMP
         safe.run()
         h = safe.H
-        lc.H, lc.DEMAND = h, self.DEMAND
+        lc.H, lc.DEMAND, lc.H_SP, lc.Q_FF = h, self.DEMAND, self.H_SP, self.Q_FF
         lc.run()
         pz.PP1, pz.Q1_OK, pz.PP2, pz.Q2_OK = self.PP1, self.PP1_OK, self.PP2, self.PP2_OK
         pz.run()
@@ -474,7 +479,10 @@ class TSF_WaterControl:
         hhi.H, hhi.CAP, hhi.Q_IN = h, self.CAP, ms.Q_REQ
         hhi.run()
         g = self.gate
-        g.MODE, g.HH, g.Q_IN, g.DEMAND, g.T = ms.MODE, hhi.HH, hhi.Q_OUT, self.DEMAND, self.T
+        gb = self.gbase
+        gb.DEMAND, gb.LQ, gb.PLANT_ON = self.DEMAND, lc.Q, self.PLANT_ON
+        gb.run()
+        g.MODE, g.HH, g.Q_IN, g.DEMAND, g.T = ms.MODE, hhi.HH, hhi.Q_OUT, gb.Q, self.T
         g.APPROVE, g.REJECT = self.APPROVE, self.REJECT
         g.run()
         cpg = self.cpg
@@ -483,6 +491,7 @@ class TSF_WaterControl:
         ddg = self.ddg
         ddg.Q_IN, ddg.RATE, ddg.QIN, ddg.VALID, ddg.AMBER, ddg.HH, ddg.H = (cpg.Q_OUT, inf.RATE, inf.QIN, inf.VALID,
                                                                           pz.AMBER, hhi.HH, h)
+        ddg.DD_MAX = self.DD_MAX
         ddg.run()
         ppg = self.ppg
         ppg.Q_IN, ppg.RED, ppg.QIN, ppg.VALID, ppg.CAP = ddg.Q_OUT, pz.RED, inf.QIN, inf.VALID, self.CAP
@@ -643,6 +652,10 @@ class InspectionScheduler:
         self.L1_FAULT = self.L2_FAULT = self.AMBER = self.HH = False
         self.PP_LOST, self.RATE, self.RATE_VALID, self.RAIN, self.PGA, self.DONE = False, 0.0, False, 0.0, 0.0, False
         self.FC_RAIN72, self.FC_FRESH = 0.0, False          # forecast rain next 72 h (mm), used only when fresh
+        self.BEACH = p.beach(p.h_op)                        # m, beach estimate (DepositionControl.BEACH_EST)
+        self.DD_MAX = p.max_dd                              # life-stage drawdown limit
+        self.SEEP_WARN = self.TREND_WARN = self.ABOVE_MOL = False
+        self.GREEN_S = p.insp_green_h * 3600                # routine interval for this life stage
         self.SCORE, self.BAND, self.DUE_T, self.DUE_SET_T, self.DUE, self.OVERDUE, self.EQ_LATCH = 0.0, 0, 0.0, 0.0, False, False, False
         self.DONE_COUNT = 0
         self.ru_hist, self.ruf_hist = [0.0] * self.HIST, [0.0] * self.HIST
@@ -666,6 +679,8 @@ class InspectionScheduler:
         """Required time to the next inspection: the response time on escalation, the repeat interval after."""
         p = self.p
         red = p.insp_red_h if first else p.insp_red_repeat_h
+        if band == 0:
+            return self.GREEN_S
         return [p.insp_green_h, p.insp_yellow_h, p.insp_orange_h, red][band] * 3600
 
     def run(self):
@@ -673,7 +688,7 @@ class InspectionScheduler:
         # hourly history (rain totals, ru samples)
         ru_f_ok = self.PP3_OK and 0.0 <= self.PP3 <= 3 * p.pp_ref_found
         ru_f = self.PP3 / p.pp_ref_found if ru_f_ok else 0.0
-        dd_limit = (p.max_dd_amber if self.AMBER else p.max_dd) * (2.0 if self.HH else 1.0)
+        dd_limit = (min(p.max_dd_amber, self.DD_MAX) if self.AMBER else self.DD_MAX) * (2.0 if self.HH else 1.0)
         self.acc_rain += self.RAIN * p.dt / 3600
         self.scan_in_hour += 1
         if self.scan_in_hour * p.dt >= 3600:
@@ -687,6 +702,7 @@ class InspectionScheduler:
                 self.n_hist += 1
         if self.LEVEL_OK and self.H > p.h_max:
             self.above_t = t
+        eq_new = self.PGA >= p.eq_pga_g and not self.eq     # a new earthquake: inspect now, whatever the band
         if self.PGA >= p.eq_pga_g:
             self.eq = True
         just_done = self.DONE                           # inspection done (HMI button, audit-logged)
@@ -703,8 +719,7 @@ class InspectionScheduler:
             if ru_f_ok and ru_f - self.ruf_hist[0] > rise:
                 rise = ru_f - self.ruf_hist[0]
         s_trend = p.w_pp_trend * ramp(rise, p.insp_trend_lo, p.insp_trend_hi)
-        beach = p.beach0 - p.beach_k * self.H
-        s_beach = p.w_beach * ramp(p.beach_design - beach, 0.0, p.beach_design - p.min_beach)
+        s_beach = p.w_beach * ramp(p.beach_design - self.BEACH, 0.0, p.beach_design - p.min_beach)
         r72 = self.acc_rain
         for x in self.rain_hist:
             r72 += x
@@ -718,7 +733,14 @@ class InspectionScheduler:
         degraded = self.L1_FAULT or self.L2_FAULT
         s_health = (15.0 if not self.LEVEL_OK else 5.0 if degraded else 0.0) + (8.0 if self.PP_LOST else 0.0)
         s_health = min(s_health, p.w_health)
-        score = min(s_lvl + s_trend + s_beach + s_rain + s_fc + s_load + s_health, 100.0)
+        s_new = 0.0                                     # lifecycle warnings from the monitoring blocks
+        if self.SEEP_WARN:
+            s_new += p.w_seepage
+        if self.TREND_WARN:
+            s_new += p.w_trend
+        if self.ABOVE_MOL:
+            s_new += p.w_basis
+        score = min(s_lvl + s_trend + s_beach + s_rain + s_fc + s_load + s_health + s_new, 100.0)
         if self.eq:
             score = 100.0
         # band with hysteresis
@@ -742,11 +764,600 @@ class InspectionScheduler:
             self.worst = band
             if t + self.interval_s(band) < self.due_t:
                 self.due_t, self.due_set_t = t + self.interval_s(band), t
+        if eq_new and not just_done and t + p.insp_red_h * 3600 < self.due_t:
+            self.worst = 3
+            self.due_t, self.due_set_t = t + p.insp_red_h * 3600, t
         self.band = band
         self.SCORE, self.BAND, self.EQ_LATCH = score, band, self.eq
         self.DUE_T, self.DUE_SET_T = self.due_t, self.due_set_t
         self.DUE, self.OVERDUE = t >= self.due_t, t > self.due_t
         self.DONE_COUNT = self.done_count
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# Life-cycle blocks
+# ------------------------------------------------------------------------------------------------------------------
+PH_OPERATION, PH_CARE, PH_CLOSURE, PH_POST = 0, 1, 2, 3
+PHASE_NAME = ["OPERATION", "CARE_AND_MAINTENANCE", "CLOSURE", "POST_CLOSURE"]
+
+
+class LifecycleManager:
+    """Turns the life stage into the settings in force: maximum operating level (MOL, keeps the design storm
+    allowance), level target, drawdown limit, which equipment runs. The stage comes from the data list
+    (PHASE_REQ); a change is only adopted after the operator confirms it on the HMI (CONFIRM). A piping or trend
+    warning (MOL_REDUCE) lowers MOL and the target to take head off the dam."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.T, self.PHASE_REQ, self.CONFIRM, self.MOL_REDUCE, self.CLEAR, self.H = 0.0, 0, False, False, False, p.h_op
+        self.PHASE, self.PHASE_PENDING, self.MOL, self.H_SP, self.DD_MAX = -1, False, p.mol_op, p.h_op, p.max_dd
+        self.PUMPS_ON = self.DECANT_ON = self.DEPOSITION_ON = self.PLANT_ON = self.OPT_ON = True
+        self.TREAT_ON = self.TREND_ON = self.REDUCED = False
+        self.PROMPT_T, self.INSP_GREEN_S, self.Q_FF = 0.0, p.insp_green_h * 3600, 0.0
+        self.closure_t0 = 0.0
+        self.closure_h0 = p.h_op
+        self.pending = False
+        self.reduced = False
+
+    def run(self):
+        p = self.p
+        if self.PHASE < 0:                                  # first scan: adopt the listed stage
+            self.PHASE = self.PHASE_REQ
+            self.closure_t0, self.closure_h0 = self.T, self.H
+        self.PHASE_PENDING = self.PHASE_REQ != self.PHASE
+        if self.PHASE_PENDING and not self.pending:
+            self.PROMPT_T = self.T                          # HMI prompt: confirm the change of life stage
+        self.pending = self.PHASE_PENDING
+        if self.MOL_REDUCE:
+            self.reduced = True                             # latched until the engineer clears it
+        if self.CLEAR:
+            self.reduced = False
+        self.REDUCED = self.reduced
+        if self.PHASE_PENDING and self.CONFIRM:
+            self.PHASE = self.PHASE_REQ
+            self.PHASE_PENDING = False
+            if self.PHASE == PH_CLOSURE:
+                self.closure_t0, self.closure_h0 = self.T, self.H
+        ph = self.PHASE
+        if ph == PH_OPERATION:
+            self.MOL, self.H_SP, self.DD_MAX = p.mol_op, p.h_op, p.max_dd
+        elif ph == PH_CARE:
+            self.MOL, self.H_SP, self.DD_MAX = p.mol_cm, p.h_op - 0.5, p.max_dd
+        elif ph == PH_CLOSURE:
+            tgt = max(p.closure_h_final, self.closure_h0 - p.closure_rate * (self.T - self.closure_t0) / 86400)
+            self.MOL, self.H_SP, self.DD_MAX = tgt + p.mol_margin, tgt, p.closure_dd
+        else:
+            self.MOL, self.H_SP, self.DD_MAX = p.mol_pc, p.mol_pc - 0.5, p.closure_dd
+        if self.reduced and ph != PH_POST:                  # post-closure: no pumps, the spillway sets the level
+            self.MOL = self.MOL - p.mol_reduce_m
+            self.H_SP = self.H_SP - p.mol_reduce_m
+        if ph == PH_POST:
+            self.INSP_GREEN_S = p.manual_visit_days * 86400   # routine visits stay quarterly after closure
+        else:
+            self.INSP_GREEN_S = p.insp_green_h * 3600
+        self.Q_FF = 0.0                                     # planned dewatering flow (feed-forward to level control)
+        if ph == PH_CLOSURE and self.H_SP > p.closure_h_final:
+            self.Q_FF = p.closure_rate * p.area(self.H_SP) / 86400
+        if (ph == PH_CARE or ph == PH_CLOSURE) and self.H > self.MOL:   # after a storm: recover at the slope limit
+            q_rec = p.mol_recover_frac * self.DD_MAX * p.area(self.H) / 86400 - p.lc_gain * (self.H - self.H_SP)
+            self.Q_FF = max(self.Q_FF, q_rec)               # level control total = the recovery flow
+        self.PLANT_ON = ph == PH_OPERATION
+        self.DEPOSITION_ON = ph == PH_OPERATION
+        self.PUMPS_ON = ph != PH_POST
+        self.DECANT_ON = (ph == PH_CARE) or (ph == PH_CLOSURE) or (ph == PH_OPERATION and p.decant_in_operation)
+        self.TREAT_ON = (ph == PH_CARE) or (ph == PH_CLOSURE)
+        self.OPT_ON = ph != PH_POST
+        self.TREND_ON = True                                # slow trends are watched in every stage
+
+
+class DesignBasisGuard:
+    """Alarm while the pond is above its maximum operating level, i.e. while the design storm allowance is not
+    there (resets 0.05 m below). The recovery itself is done by level control / the optimizer."""
+
+    def __init__(self, p: P):
+        self.H, self.MOL, self.LEVEL_OK = p.h_op, p.mol_op, True       # inputs
+        self.ABOVE_MOL, self.MARGIN = False, 0.0                       # outputs (MARGIN = MOL - H, m)
+
+    def run(self):
+        if self.ABOVE_MOL:
+            self.ABOVE_MOL = self.H > self.MOL - 0.05
+        else:
+            self.ABOVE_MOL = self.H > self.MOL
+        self.MARGIN = self.MOL - self.H
+
+
+class GateBase:
+    """The flow the operator expects without being asked (ApprovalGate's normal band is around it): plant demand
+    in operation, the planned level-control outflow when no plant is running."""
+
+    def __init__(self, p: P):
+        self.DEMAND, self.LQ, self.PLANT_ON = 0.0, 0.0, True
+        self.Q = 0.0
+
+    def run(self):
+        self.Q = self.DEMAND
+        if not self.PLANT_ON:
+            self.Q = max(self.LQ, 0.0)
+
+
+class OutflowAllocator:
+    """Splits the pond outflow requested by TSF_WaterControl between the reclaim pumps and the gravity decant.
+    STATUS: total outlet capacity for this stage (pumps + decant). REQ: the split. While the plant runs, the
+    pumps feed it first; otherwise the decant goes first (no power) and the pumps make up the rest."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.PUMP_CAP, self.H, self.PUMPS_ON, self.DECANT_ON, self.PLANT_ON = 0.0, p.h_op, True, False, True
+        self.DEC_FACTOR, self.Q_REQ = 1.0, 0.0                # inputs (DEC_FACTOR from DecantControl)
+        self.CAP, self.DEC_CAP, self.Q_PUMP_SP, self.Q_DEC_SP = 0.0, 0.0, 0.0, 0.0   # outputs
+
+    def status(self):
+        p = self.p
+        if self.DECANT_ON:
+            self.DEC_CAP = p.dec_k * math.sqrt(max(self.H - p.dec_inlet, 0.0)) * self.DEC_FACTOR
+        else:
+            self.DEC_CAP = 0.0
+        pc = self.PUMP_CAP if self.PUMPS_ON else 0.0
+        self.CAP = pc + self.DEC_CAP
+
+    def run(self):
+        pc = self.PUMP_CAP if self.PUMPS_ON else 0.0
+        q = max(self.Q_REQ, 0.0)
+        if self.PLANT_ON:
+            self.Q_PUMP_SP = min(q, pc)
+            self.Q_DEC_SP = min(q - self.Q_PUMP_SP, self.DEC_CAP)
+        else:
+            self.Q_DEC_SP = min(q, self.DEC_CAP)
+            self.Q_PUMP_SP = min(q - self.Q_DEC_SP, pc)
+
+
+class DecantControl:
+    """Decant valve position from the requested flow and the head over the inlet (feed-forward), and blockage
+    detection: valve open but measured flow well below what the head should give for 6 scans. DEC_FACTOR (the
+    measured / expected ratio, smoothed) tells the allocator how much the decant can really deliver."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.Q_SP, self.DEC_FLOW, self.H, self.RESET = 0.0, 0.0, p.h_op, False   # inputs
+        self.POS, self.BLOCKED, self.DEC_FACTOR = 0.0, False, 1.0               # outputs
+        self.pos_last = 0.0
+        self.low_count = 0
+
+    def run(self):
+        p = self.p
+        full = p.dec_k * math.sqrt(max(self.H - p.dec_inlet, 0.0))
+        expected = self.pos_last * full                     # the flow the last command should be giving now
+        if expected > 0.05:
+            ratio = self.DEC_FLOW / expected
+            self.DEC_FACTOR = self.DEC_FACTOR + (min(ratio, 1.0) - self.DEC_FACTOR) * 0.2
+            if ratio < 0.6:
+                self.low_count += 1
+            else:
+                self.low_count = 0
+            if self.low_count >= 6:
+                self.BLOCKED = True
+        if self.RESET:
+            self.BLOCKED, self.low_count, self.DEC_FACTOR = False, 0, 1.0
+        if full > 0.001 and self.DEC_FACTOR > 0.05:
+            self.POS = min(max(self.Q_SP / (full * self.DEC_FACTOR), 0.0), 1.0)
+        else:
+            self.POS = 0.0
+        self.pos_last = self.POS
+
+
+class DepositionControl:
+    """Discharge spigots 1-2 (dam wall) and 3-4 (back). Holds the beach at its target: wall spigots when the
+    beach is short, back spigots when it is long, otherwise a wall + back pair alternating every SPIG_ROT_H.
+    A spigot commanded open with no flow for 3 scans is blocked (alarm, replaced by the other one on that side).
+    Keeps a continuous beach estimate: the daily survey corrected for level changes since."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.T, self.ENABLE, self.BEACH_SURVEY, self.H, self.RESET = 0.0, True, p.beach(p.h_op), p.h_op, False
+        self.SFB1 = self.SFB2 = self.SFB3 = self.SFB4 = False           # spigot flow feedback
+        self.S1, self.S2, self.S3, self.S4 = True, False, True, False  # open commands
+        self.SPIGOT_BLOCKED, self.BEACH_LOW, self.BEACH_EST = False, False, p.beach(p.h_op)
+        self.blocked = [False] * 4
+        self.miss = [0] * 4
+        self.cmd = [True, False, True, False]
+        self.alt = 0
+        self.next_rot = 0.0
+        self.survey_last = -1.0
+        self.dep_est = 0.0
+
+    def run(self):
+        p = self.p
+        if self.BEACH_SURVEY != self.survey_last:           # a new daily survey: re-estimate the deposition part
+            self.survey_last = self.BEACH_SURVEY
+            self.dep_est = self.BEACH_SURVEY - (p.beach0 - p.beach_k * self.H)
+        self.BEACH_EST = p.beach0 - p.beach_k * self.H + self.dep_est
+        lo = p.beach_target - p.beach_band
+        self.BEACH_LOW = self.BEACH_EST < lo or (self.BEACH_LOW and self.BEACH_EST < lo + p.beach_hyst)
+        fb = [self.SFB1, self.SFB2, self.SFB3, self.SFB4]
+        if self.RESET:
+            for i in range(4):
+                self.blocked[i], self.miss[i] = False, 0
+        if not self.ENABLE:
+            for i in range(4):
+                self.cmd[i] = False
+                self.miss[i] = 0
+        else:
+            for i in range(4):
+                if self.cmd[i] and not fb[i]:
+                    self.miss[i] += 1
+                else:
+                    self.miss[i] = 0
+                if self.miss[i] >= 3:
+                    self.blocked[i] = True
+            if self.T >= self.next_rot:
+                self.alt = 1 - self.alt
+                self.next_rot = self.T + p.spig_rot_h * 3600
+            want = [False] * 4
+            if self.BEACH_EST < p.beach_target - p.beach_band:
+                want[0], want[1] = True, True                # build the beach at the wall
+            elif self.BEACH_EST > p.beach_target + p.beach_band:
+                want[2], want[3] = True, True
+            else:
+                want[self.alt], want[2 + self.alt] = True, True
+            for side in range(2):                           # replace a blocked spigot by the other on its side
+                a, b = 2 * side, 2 * side + 1
+                if want[a] and self.blocked[a] and not self.blocked[b]:
+                    want[a], want[b] = False, True
+                elif want[b] and self.blocked[b] and not self.blocked[a]:
+                    want[b], want[a] = False, True
+            n_open = 0
+            for i in range(4):
+                if want[i] and not self.blocked[i]:
+                    self.cmd[i] = True
+                    n_open += 1
+                else:
+                    self.cmd[i] = False
+            if n_open == 0:                                 # never shut every spigot while slurry is coming
+                for i in range(4):
+                    if n_open == 0 and not self.blocked[i]:
+                        self.cmd[i] = True
+                        n_open += 1
+        self.SPIGOT_BLOCKED = self.blocked[0] or self.blocked[1] or self.blocked[2] or self.blocked[3]
+        self.S1, self.S2, self.S3, self.S4 = self.cmd[0], self.cmd[1], self.cmd[2], self.cmd[3]
+
+
+class SeepageControl:
+    """Toe sump: lead pump starts at SUMP_ON, both at SUMP_HH, stop at SUMP_OFF; the lead alternates. A pump
+    commanded on that does not run (or reports unavailable) is a fault: the other one takes over at once."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.SUMP, self.RFB1, self.RFB2, self.AV1, self.AV2, self.RESET = 0.3, False, False, True, True, False
+        self.P1, self.P2, self.PUMP_FAULT, self.SUMP_HIGH, self.OVERFLOW = False, False, False, False, False
+        self.lead = 0
+        self.n_on = 0
+        self.fault = [False, False]
+        self.miss = [0, 0]
+        self.cmd = [False, False]
+
+    def run(self):
+        p = self.p
+        fb, av = [self.RFB1, self.RFB2], [self.AV1, self.AV2]
+        if self.RESET:
+            self.fault = [False, False]
+            self.miss = [0, 0]
+        for i in range(2):
+            if self.cmd[i] and not fb[i]:
+                self.miss[i] += 1
+            else:
+                self.miss[i] = 0
+            if self.miss[i] >= 2 or not av[i]:
+                self.fault[i] = True
+        if self.SUMP >= p.sump_hh:
+            self.n_on = 2
+        elif self.SUMP >= p.sump_on and self.n_on == 0:
+            self.n_on = 1
+        elif self.SUMP <= p.sump_off and self.n_on > 0:
+            self.n_on = 0
+            self.lead = 1 - self.lead
+        order = [self.lead, 1 - self.lead]
+        self.cmd = [False, False]
+        k = 0
+        for j in range(2):
+            i = order[j]
+            if k < self.n_on and not self.fault[i]:
+                self.cmd[i] = True
+                k += 1
+        self.P1, self.P2 = self.cmd[0], self.cmd[1]
+        self.PUMP_FAULT = self.fault[0] or self.fault[1]
+        self.SUMP_HIGH = self.SUMP >= p.sump_hh or (self.SUMP_HIGH and self.SUMP >= p.sump_hh - p.sump_hyst)
+        self.OVERFLOW = self.SUMP >= 0.999
+
+
+class SeepageMonitor:
+    """Expected seepage from the pond level vs the measured seepage, plus turbidity. Measured / expected above
+    SEEP_RATIO_WARN for SEEP_WARN_H = anomaly; cloudy water = turbidity high. Either one asks for an inspection;
+    both together (or turbidity rising past the warning) = piping warning: the agent takes head off the dam."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.H, self.LEVEL_OK, self.SEEP, self.TURB, self.RESET = p.h_op, True, 0.0, p.turb_base, False   # inputs
+        self.RATIO, self.ANOMALY, self.TURB_HIGH, self.PIPING, self.WARN = 1.0, False, False, False, False
+        self.RATIO_OK = True                                # the ratio is live (pond above the seepage threshold)
+        self.ratio_f = 1.0
+        self.base = 1.0                                     # accepted seepage ratio (engineer re-baselines after a repair)
+        self.over = 0
+
+    def run(self):
+        p = self.p
+        expected = p.seep_k * max(self.H - p.seep_h0, 0.0)
+        ok = self.LEVEL_OK and expected > 0.002
+        if ok:
+            r = self.SEEP / expected
+            if self.RATIO_OK:
+                self.ratio_f = self.ratio_f + (r - self.ratio_f) * p.dt / (3600.0 + p.dt)
+            else:                                           # live again after a spell below the threshold
+                self.ratio_f = r
+        self.RATIO_OK = ok
+        if self.RESET:
+            self.base = self.ratio_f
+            self.over = 0
+        self.RATIO = self.ratio_f / self.base
+        if self.RATIO > p.seep_ratio_warn:
+            self.over += 1
+        else:
+            self.over = 0
+        self.ANOMALY = self.over * p.dt >= p.seep_warn_h * 3600
+        self.TURB_HIGH = self.TURB > p.turb_warn or (self.TURB_HIGH and self.TURB > p.turb_warn - p.turb_hyst)
+        self.PIPING = self.ANOMALY and self.TURB_HIGH
+        self.WARN = self.ANOMALY or self.TURB_HIGH
+
+
+class SpillwayMonitor:
+    """Post-closure: the pond is over the spillway crest but the spillway is carrying far less than it should
+    (debris) for 6 scans = blocked spillway."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.H, self.SPILL_FLOW, self.ENABLE, self.RESET = p.h_op, 0.0, False, False
+        self.BLOCKED = False
+        self.count = 0
+
+    def run(self):
+        p = self.p
+        head = self.H - p.spill_crest
+        if self.ENABLE and head > 0.1:
+            expected = p.spill_k * head * math.sqrt(head)
+            if self.SPILL_FLOW < 0.5 * expected:
+                self.count += 1
+            else:
+                self.count = 0
+        else:
+            self.count = 0
+        if self.count >= 6:
+            self.BLOCKED = True
+        if self.RESET:
+            self.BLOCKED, self.count = False, 0
+
+
+class TrendMonitor:
+    """Slow trends: 7-day least-squares slope of the pore-pressure ratio left over after the part the pond level and
+    recent rain explain (the piezometer response the engineer of record calibrates: KP per m of pond, K_INF per mm
+    of infiltrating rain, lag TAU_PP_H), and of the seepage ratio. A sustained rise is a warning (a blocked drain,
+    internal erosion) that a weekly review or a quarterly visit would catch late."""
+    N = 168                                                 # hourly samples, 7 days
+
+    def __init__(self, p: P):
+        self.p = p
+        self.ENABLE, self.RU, self.H, self.SEEP_RATIO, self.RESET = False, 0.0, p.h_op, 1.0, False
+        self.RAIN = 0.0                                     # mm/h, data list
+        self.SEEP_OK = True                                 # SeepageMonitor.RATIO_OK
+        self.seep_n = 0                                     # consecutive hourly samples with a live seepage ratio
+        self.RU_SLOPE, self.SEEP_SLOPE, self.WARN = 0.0, 0.0, False
+        self.rb = [0.0] * self.N
+        self.sb = [0.0] * self.N
+        self.pp_exp = 9.81 * p.kp * p.h_op                 # kPa, expected wall pressure (level + rain, lagged)
+        self.r_mem = 0.0                                    # mm, infiltrating rain still in the beach
+        self.lag_init = False
+        self.head = 0
+        self.count = 0
+        self.scan_in_hour = 0
+
+    def run(self):
+        p = self.p
+        if not self.lag_init:
+            self.pp_exp, self.lag_init = 9.81 * p.kp * self.H, True
+        self.r_mem += -self.r_mem * p.dt / (p.tau_inf_h * 3600) + self.RAIN * p.dt / 3600
+        self.pp_exp += (9.81 * p.kp * self.H + p.k_inf * self.r_mem - self.pp_exp) * p.dt / (p.tau_pp_h * 3600)
+        if not self.ENABLE or self.RESET:
+            self.count, self.head, self.scan_in_hour, self.WARN, self.seep_n = 0, 0, 0, False, 0
+            self.RU_SLOPE, self.SEEP_SLOPE = 0.0, 0.0
+        else:
+            self.scan_in_hour += 1
+            if self.scan_in_hour * p.dt >= 3600:
+                self.scan_in_hour = 0
+                self._hourly()
+
+    def _hourly(self):                                      # ST: the body of the IF above
+        p = self.p
+        resid = self.RU - self.pp_exp / p.pp_ref
+        self.rb[self.head], self.sb[self.head] = resid, self.SEEP_RATIO
+        self.head = (self.head + 1) % self.N
+        if self.count < self.N:
+            self.count += 1
+        if self.SEEP_OK:
+            self.seep_n = min(self.seep_n + 1, self.N)
+        else:
+            self.seep_n = 0
+        n = self.count
+        if n < 72:                                          # need 3 days
+            return                                          # ST: IF n >= 72 THEN ... END_IF
+        start = (self.head - n + self.N) % self.N
+        xm = (n - 1) / 2.0
+        sr = ss = 0.0
+        for k in range(n):
+            i = (start + k) % self.N
+            sr += self.rb[i]
+            ss += self.sb[i]
+        rm, sm = sr / n, ss / n
+        sxx = sxr = sxs = 0.0
+        for k in range(n):
+            i = (start + k) % self.N
+            dx = k - xm
+            sxx += dx * dx
+            sxr += dx * (self.rb[i] - rm)
+            sxs += dx * (self.sb[i] - sm)
+        self.RU_SLOPE = sxr / sxx * 24.0                     # per day
+        self.SEEP_SLOPE = sxs / sxx * 24.0 if self.seep_n >= n else 0.0     # only over a live window
+        self.WARN = self.RU_SLOPE > p.trend_ru_per_day or self.SEEP_SLOPE > p.trend_seep_per_day
+
+
+class TreatmentControl:
+    """Treatment feed valve (care & maintenance, closure): treat what is in the contingency / closure pond at up to
+    TREAT_CAP, but never past the daily discharge permit."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.ENABLE, self.CP_FRAC, self.TREATED_TODAY = False, 0.0, 0.0      # inputs
+        self.POS, self.PERMIT_REACHED = 0.0, False                          # outputs
+
+    def run(self):
+        p = self.p
+        remaining = p.permit_m3_day - self.TREATED_TODAY
+        self.PERMIT_REACHED = self.ENABLE and remaining <= 0.0
+        if not self.ENABLE or remaining <= 0.0 or self.CP_FRAC < 0.00001:
+            self.POS = 0.0
+        else:                                               # near empty: drain with a 1 h time constant (no chatter)
+            rate = min(p.treat_cap, remaining / p.dt, self.CP_FRAC * p.cp_cap / 3600.0)
+            self.POS = rate / p.treat_cap
+
+
+ST_NAMES = ["DESIGN_BASIS", "DAM_WALL", "SEEPAGE", "BEACH", "EQUIPMENT", "INSTRUMENTS"]
+
+
+class SurveillanceStatus:
+    """The agent's view of the facility for the HMI overview: green 0 / yellow 1 / orange 2 / red 3 for each
+    subsystem, the overall status (including the inspection band) and a packed status word (2 bits each)."""
+
+    def __init__(self, p: P):
+        self.p = p
+        self.H, self.MOL, self.ABOVE_MOL, self.AMBER, self.RED, self.TREND_WARN = p.h_op, p.mol_op, False, False, False, False
+        self.SUMP_HIGH, self.TURB_HIGH, self.SEEP_ANOMALY, self.SUMP_OVERFLOW = False, False, False, False
+        self.BEACH = p.beach(p.h_op)
+        self.PUMP_FAULT, self.OVERPRESSURE, self.SPIGOT_BLOCKED, self.DECANT_BLOCKED = False, False, False, False
+        self.SUMP_PUMP_FAULT, self.SPILL_BLOCKED = False, False
+        self.L1_FAULT, self.L2_FAULT, self.LEVEL_LOST, self.PP_LOST = False, False, False, False
+        self.INSP_BAND = 0
+        self.ST_BASIS = self.ST_WALL = self.ST_SEEP = self.ST_BEACH = self.ST_EQUIP = self.ST_INSTR = 0
+        self.ST_OVERALL, self.STATUS_WORD = 0, 0
+
+    def run(self):
+        p = self.p
+        b = 0
+        if self.ABOVE_MOL:
+            b = 1
+        if self.H > p.h_hh:
+            b = 2
+        if self.H > p.h_max:
+            b = 3
+        w = 0
+        if self.TREND_WARN:
+            w = 1
+        if self.AMBER:
+            w = 2
+        if self.RED:
+            w = 3
+        s = 0
+        if self.SUMP_HIGH:
+            s = 1
+        if self.TURB_HIGH or self.SEEP_ANOMALY:
+            s = 2
+        if (self.TURB_HIGH and self.SEEP_ANOMALY) or self.SUMP_OVERFLOW:
+            s = 3
+        be = 0
+        if self.BEACH < p.beach_target - p.beach_band:
+            be = 1
+        if self.BEACH < p.min_beach + 10.0:
+            be = 2
+        if self.BEACH < p.min_beach:
+            be = 3
+        n = int(self.PUMP_FAULT) + int(self.SPIGOT_BLOCKED) + int(self.DECANT_BLOCKED) + \
+            int(self.SUMP_PUMP_FAULT) + int(self.SPILL_BLOCKED)
+        e = min(n, 2)
+        if self.OVERPRESSURE:
+            e = 2
+        i = 0
+        if self.L1_FAULT or self.L2_FAULT or self.PP_LOST:
+            i = 1
+        if self.LEVEL_LOST:
+            i = 2
+        self.ST_BASIS, self.ST_WALL, self.ST_SEEP, self.ST_BEACH, self.ST_EQUIP, self.ST_INSTR = b, w, s, be, e, i
+        self.ST_OVERALL = max(b, w, s, be, e, i, self.INSP_BAND)
+        self.STATUS_WORD = b + 4 * w + 16 * s + 64 * be + 256 * e + 1024 * i + 4096 * self.ST_OVERALL
+
+
+ALARM2_BITS = ["PHASE_PENDING", "ABOVE_MOL", "SPIGOT_BLOCKED", "BEACH_LOW", "DECANT_BLOCKED", "SUMP_PUMP_FAULT",
+               "SUMP_HIGH", "SUMP_OVERFLOW", "SEEPAGE_ANOMALY", "TURBIDITY_HIGH", "PIPING_WARNING", "TREND_WARNING",
+               "PERMIT_REACHED", "SPILLWAY_BLOCKED", "OVERPRESSURE_TRIP", "PUMP_FAULT", "INSPECTION_OVERDUE",
+               "EARTHQUAKE", "INSPECT_ORANGE", "INSPECT_RED"]
+
+
+class EventLog:
+    """Audit trail for the HMI: each new alarm (rising edge in either alarm word) becomes an event (time, code);
+    code = bit number, +32 for the second word. Keeps the last 5 for the HMI and a running count."""
+    N = 32
+
+    def __init__(self, p: P):
+        self.T, self.WORD1, self.WORD2 = 0.0, 0, 0
+        self.COUNT, self.LAST_T, self.LAST_CODE = 0, 0.0, -1
+        self.E_T = [0.0] * 5
+        self.E_CODE = [-1] * 5
+        self.prev1 = self.prev2 = 0
+        self.bt = [0.0] * self.N
+        self.bc = [0] * self.N
+        self.head = 0
+
+    def run(self):
+        for w in range(2):                                  # bit by bit, oldest bit first (ST has no SHR here)
+            if w == 0:
+                a, b = self.WORD1, self.prev1
+            else:
+                a, b = self.WORD2, self.prev2
+            for i in range(32):
+                ba = a % 2
+                bb = b % 2
+                a = (a - ba) // 2
+                b = (b - bb) // 2
+                if ba == 1 and bb == 0:
+                    code = 32 * w + i
+                    self.bt[self.head], self.bc[self.head] = self.T, code
+                    self.head = (self.head + 1) % self.N
+                    self.COUNT += 1
+                    self.LAST_T, self.LAST_CODE = self.T, code
+        self.prev1, self.prev2 = self.WORD1, self.WORD2
+        for k in range(5):
+            if k < self.COUNT:
+                j = (self.head - 1 - k + self.N) % self.N
+                self.E_T[k], self.E_CODE[k] = self.bt[j], self.bc[j]
+
+
+class AlarmPack2:
+    """Second alarm DWORD (ALARM2_BITS): inputs A0..A19, output WORD."""
+
+    def __init__(self, p: P):
+        for i in range(len(ALARM2_BITS)):
+            setattr(self, "A%d" % i, False)
+        self.WORD = 0
+
+    def run(self):
+        w = 0
+        for i in range(len(ALARM2_BITS)):
+            if getattr(self, "A%d" % i):
+                w += 1 << i
+        self.WORD = w
+
+
+def pack(flags):
+    word = 0
+    for i, f in enumerate(flags):
+        if f:
+            word |= 1 << i
+    return word
 
 
 def alarm_names(word, st1=ST_OK, st2=ST_OK):

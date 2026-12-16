@@ -5,17 +5,29 @@ OPC UA and gates every command the model's optimizer recommends.
 
 ```
 EAE (Soft dPAC, Simulation)                                   Python model (OPC UA server, this PC)
-  DataReplay --SYMLINK--> blocks            --OPCUA_WRITE-->    Model.In.*   data-list row, pump/valve commands
+  DataReplay --SYMLINK--> blocks            --OPCUA_WRITE x2->  Model.In.*   data-list row (incl. life stage),
+  LifecycleManager (stage -> limits)                                         pump / valve / spigot commands
   TSF_WaterControl (ported blocks)          --OPCUA_CALL--->    Model.Step   advance 5 minutes
-  PumpStation, MakeupValveControl,          <--OPCUA_READ---    Model.Out.*  instruments
-  InspectionScheduler                       <--OPCUA_READ---    Model.Rec.*  optimizer recommendation
-  HMI: overview, pumps, tank, approvals, inspections, presenter buttons
+  OutflowAllocator, PumpStation, Decant,    <--OPCUA_READ x2--  Model.Out.*  instruments (water, equipment)
+  Deposition, Seepage, Treatment, monitors  <--OPCUA_READ---    Model.Rec.*  optimizer recommendation
+  InspectionScheduler, SurveillanceStatus, EventLog
+  HMI: see HMI_SPEC.md (lifecycle overview, pond, deposition, decant & treatment, seepage, pumps,
+       approvals & inspections, event log, presenter buttons)
 ```
+
+The application has two layers:
+- **Water control** (Steps 2–4): the original storm-ready block set, unchanged in behaviour during operation.
+- **Lifecycle layer** (Step 4b): the life stage decides the limits and which equipment runs, and the monitoring blocks
+  do the routine checks a crew does on its rounds: spigots, decant, toe sump, seepage, slow trends, spillway,
+  treatment permit.
+
+You can build and prove the water-control layer first (S2 storm), then add the lifecycle layer.
 
 **Why you can trust the kit:**
 - Every block's Structured Text in `fb/` is executed by the self-test (`python run_demo.py --selftest`).
-- It reproduces the Python reference exactly, on every 5-minute scan, in 28 closed-loop runs
-  (`python run_demo.py --st-check`).
+- It reproduces the Python reference exactly, on every 5-minute scan, in every closed-loop run: 32 storm and
+  event runs plus 17 life-stage runs (`python run_demo.py --st-check`).
+- The same holds over OPC UA with the split node groups (`--opcua-check`).
 - If EAE runs the same algorithms, it will produce the same numbers. `--compare-eae` proves it at the end.
 
 ## What is in this folder
@@ -27,8 +39,12 @@ EAE (Soft dPAC, Simulation)                                   Python model (OPC 
 | `params.csv` | Parameter values (CAT parameters), with units and who sets them on a real site |
 | `opcua_nodes.csv` | Every OPC UA node, its type, and the EAE pin it connects to |
 | `data/DataReplay_S2_extreme_storm.st` | The data list as a DataReplay FB: 4,032 scans of the 200 mm storm scenario |
-| `data/*.csv` | The same data list as CSV |
+| `data/DataReplay_T_PHASE.st` | 20 days, operation → closure on day 5: the shortest run that exercises every lifecycle block |
+| `data/DataReplay_R_CL.st` | 90-day closure season with two storms (25,920 scans; large) |
+| `data/*.csv` | The same data lists as CSV |
 | `test_vectors/<FB>.csv` | Every call of every block in the S2 reference run: inputs and outputs, for debugging one block at a time |
+| `test_vectors/T_PHASE/<FB>.csv` | The same for the life-stage run (every lifecycle block active) |
+| `HMI_SPEC.md` | HMI screens, every element mapped to a block output, with mock-ups in `hmi/` |
 
 ## Conventions in the .st files
 
@@ -44,8 +60,10 @@ EAE (Soft dPAC, Simulation)                                   Python model (OPC 
   - `PumpStation` also has `STATUS -> STATUSO`.
 - **Statements**: plain IEC 61131-3 ST, one per line. Only MIN, MAX, ABS, SQRT, LIMIT and INT_TO_LREAL. No
   RETURN; no reliance on short-circuit AND/OR.
-- **Arrays**: sizes are fixed (24-scan frozen window, 144-scan inflow window, 25 hourly and 72 hourly histories).
-  Keep them if you change parameters.
+- **Arrays**: sizes are fixed (24-scan frozen window, 144-scan inflow window, 25 hourly and 72 hourly histories,
+  168 hourly trend samples, 32-event log). Keep them if you change parameters.
+- **DWORD packing** (`AlarmPack2`, `SurveillanceStatus`, `EventLog`) uses `+`, `*`, `/` and `MOD` on DWORDs, not
+  shifts. If your EAE version complains about DWORD arithmetic, change the temporaries to UDINT.
 
 ---
 
@@ -111,6 +129,25 @@ Create one Basic FB per file in `fb/`, in this order (each builds on what you ha
 | 18 | MakeupValveControl | rows in order |
 | 19 | InspectionScheduler | INIT, then rows in order |
 | 20 | DataReplay | from `data/DataReplay_S2_extreme_storm.st` |
+| 21 | GateBase | stateless (used inside TSF_WaterControl) |
+
+Lifecycle layer (Step 4b), checked with `test_vectors/T_PHASE/<FB>.csv`:
+
+| # | Block | Notes |
+|---|---|---|
+| 22 | LifecycleManager | rows in order; PHASE starts at −1 and takes the first PHASE_REQ without a prompt |
+| 23 | DesignBasisGuard | rows in order (0.05 m reset band) |
+| 24 | OutflowAllocator | STATUS then REQ, like PumpStation |
+| 25 | DecantControl | rows in order |
+| 26 | DepositionControl | INIT, then rows in order (12 h spigot alternation) |
+| 27 | SeepageControl | rows in order (lead/lag sump pumps) |
+| 28 | SeepageMonitor | rows in order |
+| 29 | SpillwayMonitor | rows in order |
+| 30 | TrendMonitor | rows in order; outputs change once an hour, after 72 hourly samples |
+| 31 | TreatmentControl | stateless |
+| 32 | AlarmPack2 | stateless |
+| 33 | SurveillanceStatus | stateless |
+| 34 | EventLog | rows in order |
 
 For stateless blocks a few rows are enough. For blocks with memory, the test vectors are mainly for debugging:
 the end-to-end check in Step 6 is the real test.
@@ -125,18 +162,19 @@ Create a **Composite FB** `TSF_WaterControl`. Interface:
 
 - **Event in:** REQ. **Event out:** CNF.
 - **Data in:** T, L1, L1_OK, L2, L2_OK, PP1, PP1_OK, PP2, PP2_OK, QPUMP, RAIN, CAP, DEMAND, CP_FRAC, REC_T,
-  REC_VALID (wire TRUE), REC_Q, REC_INFEASIBLE, APPROVE, REJECT.
+  REC_VALID (wire TRUE), REC_Q, REC_INFEASIBLE, APPROVE, REJECT, and from LifecycleManager H_SP, DD_MAX, PLANT_ON,
+  Q_FF. For the storm-only build wire H_SP = 6.0, DD_MAX = 0.30, PLANT_ON = TRUE, Q_FF = 0.
 - **Data out:**
   - setpoint and mode: Q_SP, DISPLAY_MODE, ALARMS (DWORD);
   - process values: H, RU, RATE, QIN, QIN_VALID;
   - approval: PENDING, PROMPT_ACTIVE, PROMPT_T, PROMPTS, APPROVALS, REJECTIONS;
   - for the inspection scheduler: LEVEL_OK, L1_FAULT, L2_FAULT, PP_LOST, AMBER, HH, FRESH.
 
-Instances: V1, V2 (LevelSensorCheck), SEL, SAFE, LC, PIEZO, INFLOW, WD, MODE (`USE_OPT` = TRUE), HHI, GATE, CPG,
-DDG, PPG, RAMP, PIL, PACK.
+Instances: V1, V2 (LevelSensorCheck), SEL, SAFE, LC, PIEZO, INFLOW, WD, MODE (`USE_OPT` = TRUE), HHI, GBASE
+(GateBase), GATE, CPG, DDG, PPG, RAMP, PIL, PACK.
 
-**Event chain (the priority order):** REQ → V1 → V2 → SEL → SAFE → LC → PIEZO → INFLOW → WD → MODE → HHI → GATE →
-CPG → DDG → PPG → RAMP → PIL → PACK → CNF. Connect each block's CNF to the next block's REQ, and INIT/INITO the
+**Event chain (the priority order):** REQ → V1 → V2 → SEL → SAFE → LC → PIEZO → INFLOW → WD → MODE → HHI → GBASE →
+GATE → CPG → DDG → PPG → RAMP → PIL → PACK → CNF. Connect each block's CNF to the next block's REQ, and INIT/INITO the
 same way for the blocks that have INIT.
 
 **Data connections**
@@ -147,15 +185,16 @@ same way for the blocks that have INIT.
 | V2 | X ← L2, QUALITY_OK ← L2_OK |
 | SEL | L1 ← L1, L2 ← L2, OK1 ← V1.OK, OK2 ← V2.OK |
 | SAFE | LEVEL_OK ← SEL.LEVEL_OK, H_MEAS ← SEL.H_MEAS, RAIN ← RAIN, QPUMP ← QPUMP |
-| LC | H ← SAFE.H, DEMAND ← DEMAND |
+| LC | H ← SAFE.H, DEMAND ← DEMAND, H_SP ← H_SP, Q_FF ← Q_FF |
 | PIEZO | PP1 ← PP1, Q1_OK ← PP1_OK, PP2 ← PP2, Q2_OK ← PP2_OK |
 | INFLOW | T ← T, H ← SAFE.H, QPUMP ← QPUMP, LEVEL_OK ← SEL.LEVEL_OK, QIN_MODEL ← SAFE.QIN_MODEL |
 | WD | T ← T, REC_T ← REC_T, REC_VALID ← REC_VALID |
 | MODE | LEVEL_OK ← SEL.LEVEL_OK, FRESH ← WD.FRESH, REC_Q ← REC_Q, REC_INFEASIBLE ← REC_INFEASIBLE, Q_LEVEL ← LC.Q |
 | HHI | H ← SAFE.H, CAP ← CAP, Q_IN ← MODE.Q_REQ |
-| GATE | MODE ← MODE.MODE, HH ← HHI.HH, Q_IN ← HHI.Q_OUT, DEMAND ← DEMAND, T ← T, APPROVE ← APPROVE, REJECT ← REJECT |
+| GBASE | DEMAND ← DEMAND, LQ ← LC.Q, PLANT_ON ← PLANT_ON |
+| GATE | MODE ← MODE.MODE, HH ← HHI.HH, Q_IN ← HHI.Q_OUT, DEMAND ← GBASE.Q, T ← T, APPROVE ← APPROVE, REJECT ← REJECT |
 | CPG | Q_IN ← GATE.Q_OUT, CP_FRAC ← CP_FRAC, HH ← HHI.HH, DEMAND ← DEMAND |
-| DDG | Q_IN ← CPG.Q_OUT, RATE ← INFLOW.RATE, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, AMBER ← PIEZO.AMBER, HH ← HHI.HH, H ← SAFE.H |
+| DDG | Q_IN ← CPG.Q_OUT, RATE ← INFLOW.RATE, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, AMBER ← PIEZO.AMBER, HH ← HHI.HH, H ← SAFE.H, DD_MAX ← DD_MAX |
 | PPG | Q_IN ← DDG.Q_OUT, RED ← PIEZO.RED, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, CAP ← CAP |
 | RAMP | Q_IN ← PPG.Q_OUT, **Q_LAST ← PIL.Q_OUT** (feedback), HH ← HHI.HH, CAP ← CAP |
 | PIL | Q_IN ← RAMP.Q_OUT, LEVEL_OK ← SEL.LEVEL_OK, H ← SAFE.H, CAP ← CAP |
@@ -196,7 +235,7 @@ The E_DELAY time sets the demo speed:
 | SimTime | TSF.T, PumpStation.T, InspectionScheduler.T |
 | L1, L2, PP1, PP2 + their `_OK` | TSF |
 | PP3, PP3_OK | InspectionScheduler |
-| Qpump | TSF.QPUMP |
+| Qpump | TSF.QPUMP (lifecycle build: Qpump + Out.DecFlow, the measured pond outflow) |
 | P_disch | PumpStation.P_DISCH |
 | PGA | InspectionScheduler.PGA |
 | TankFrac | MakeupValveControl.TANK |
@@ -211,9 +250,9 @@ The E_DELAY time sets the demo speed:
 
 | Block | Input ← source |
 |---|---|
-| TSF_WaterControl | RAIN, DEMAND ← SYMLINK `TSF.Rain`, `TSF.Demand`; CAP ← PumpStation.CAP; APPROVE / REJECT ← HMI buttons |
-| PumpStation | Q_SP ← TSF.Q_SP; RESET ← HMI button |
-| InspectionScheduler | RU, H, LEVEL_OK, L1_FAULT, L2_FAULT, PP_LOST, AMBER, HH ← TSF outputs; RATE ← TSF.RATE; RATE_VALID ← TSF.QIN_VALID; FC_FRESH ← TSF.FRESH; RAIN ← `TSF.Rain`; DONE ← HMI button |
+| TSF_WaterControl | RAIN, DEMAND ← SYMLINK `TSF.Rain`, `TSF.Demand`; CAP ← PumpStation.CAP (lifecycle build: OutflowAllocator.CAP); APPROVE / REJECT ← HMI buttons |
+| PumpStation | Q_SP ← TSF.Q_SP (lifecycle build: OutflowAllocator.Q_PUMP_SP); RESET ← HMI button |
+| InspectionScheduler | RU, H, LEVEL_OK, L1_FAULT, L2_FAULT, PP_LOST, AMBER, HH ← TSF outputs; RATE ← TSF.RATE; RATE_VALID ← TSF.QIN_VALID; FC_FRESH ← TSF.FRESH; RAIN ← `TSF.Rain`; DONE ← HMI button; lifecycle inputs in Step 4b (storm-only build: BEACH = 220 − 20 × H, DD_MAX = 0.30, GREEN_S = 604800, warnings FALSE) |
 
 **OPCUA_WRITE (one block, 22 values).** `Model.In.*` in the order of `opcua_nodes.csv`:
 
@@ -239,9 +278,73 @@ arrived. Right-click the block body to set the number of values and their types 
 - the model window shows the step count and simulated day advancing;
 - `Info.DataMismatch` stays **0**, which proves EAE's data list equals the model's.
 
+## Step 4b: the lifecycle layer
+
+Start the model with a life-stage scenario: `python run_demo.py --model-server --live-scenario T_PHASE`. Replace
+DataReplay with `data/DataReplay_T_PHASE.st`, which adds a `PHASE` output; add `'TSF.Phase'` (INT) to the SYMLINK
+source.
+
+**Scan order.** The new blocks go around the water-control blocks. Each line is an event chain (CNF → next REQ):
+
+```
+READ #1.CNF -> READ #2.REQ -> READ #2.CNF -> DataReplay.REQ -> SYMLINK
+-> LifecycleManager.REQ -> PumpStation.STATUS -> OutflowAllocator.STATUS -> TSF_WaterControl.REQ
+-> OutflowAllocator.REQ -> PumpStation.REQ -> DecantControl.REQ -> MakeupValveControl.REQ
+-> DepositionControl.REQ -> SeepageControl.REQ -> SeepageMonitor.REQ -> SpillwayMonitor.REQ -> TrendMonitor.REQ
+-> TreatmentControl.REQ -> DesignBasisGuard.REQ -> InspectionScheduler.REQ -> AlarmPack2.REQ
+-> SurveillanceStatus.REQ -> EventLog.REQ -> WRITE #1.REQ -> WRITE #1.CNF -> WRITE #2.REQ -> WRITE #2.CNF -> CALL.REQ
+```
+
+This order is `Site.status()` then `Site._scan_agent()` in `tsf/application.py`. Where a block reads another block's
+output from later in the scan (a feedback), it gets the previous scan's value. Those wires are marked **(prev)**.
+
+**OPCUA_READ #2 (19 values)**: `Model.Out.SeepFlow … SlurryOn` in the order of `opcua_nodes.csv`.
+**OPCUA_WRITE #2 (17 values)**: `Model.In.Phase … EventCount`. Each block stays at or under 32 nodes.
+
+| Block | Input ← source |
+|---|---|
+| LifecycleManager | T ← SimTime; PHASE_REQ ← `TSF.Phase`; H ← TSF.H **(prev)**; CONFIRM ← HMI "Confirm stage change"; MOL_REDUCE ← SeepageMonitor.WARN OR TrendMonitor.WARN **(prev)**; CLEAR ← HMI "Clear head reduction" (engineer) |
+| OutflowAllocator (STATUS) | PUMP_CAP ← PumpStation.CAP; H ← TSF.H **(prev)**; PUMPS_ON, DECANT_ON, PLANT_ON ← LifecycleManager; DEC_FACTOR ← DecantControl.DEC_FACTOR **(prev)** |
+| TSF_WaterControl | CAP ← OutflowAllocator.CAP; QPUMP ← Out.Qpump + Out.DecFlow; H_SP, DD_MAX, PLANT_ON, Q_FF ← LifecycleManager |
+| OutflowAllocator (REQ) | Q_REQ ← TSF.Q_SP |
+| PumpStation (REQ) | Q_SP ← OutflowAllocator.Q_PUMP_SP |
+| DecantControl | Q_SP ← OutflowAllocator.Q_DEC_SP; DEC_FLOW ← Out.DecFlow; H ← TSF.H; RESET ← HMI (crew: decant cleared) |
+| DepositionControl | T ← SimTime; ENABLE ← LifecycleManager.DEPOSITION_ON; BEACH_SURVEY ← Out.BeachSurvey; H ← TSF.H; SFB1..4 ← Out.SpigFB1..4; RESET ← HMI (crew: spigot cleared) |
+| SeepageControl | SUMP ← Out.SumpFrac; RFB1/2 ← Out.SumpRun1/2; AV1/2 ← Out.SumpAvail1/2; RESET ← HMI (crew: sump pump repaired) |
+| SeepageMonitor | H ← TSF.H; LEVEL_OK ← TSF.LEVEL_OK; SEEP ← Out.SeepFlow; TURB ← Out.Turb; RESET ← HMI (engineer: accept repaired seepage) |
+| SpillwayMonitor | H ← TSF.H; SPILL_FLOW ← Out.SpillFlow; ENABLE ← LifecycleManager.PHASE = 3; RESET ← HMI (crew: spillway cleared) |
+| TrendMonitor | ENABLE ← LifecycleManager.TREND_ON; RU ← TSF.RU; H ← TSF.H; SEEP_RATIO, SEEP_OK ← SeepageMonitor.RATIO, RATIO_OK; RAIN ← `TSF.Rain`; RESET ← HMI (engineer, after a repair) |
+| TreatmentControl | ENABLE ← LifecycleManager.TREAT_ON; CP_FRAC ← Out.CPFrac; TREATED_TODAY ← Out.TreatedToday |
+| DesignBasisGuard | H ← TSF.H; MOL ← LifecycleManager.MOL; LEVEL_OK ← TSF.LEVEL_OK |
+| InspectionScheduler (new inputs) | BEACH ← DepositionControl.BEACH_EST; DD_MAX, GREEN_S ← LifecycleManager.DD_MAX, INSP_GREEN_S; SEEP_WARN ← SeepageMonitor.WARN; TREND_WARN ← TrendMonitor.WARN; ABOVE_MOL ← DesignBasisGuard.ABOVE_MOL |
+| AlarmPack2 | A0..A19 in the bit order of `AlarmPack2.st`: LifecycleManager.PHASE_PENDING, DesignBasisGuard.ABOVE_MOL, DepositionControl.SPIGOT_BLOCKED, .BEACH_LOW, DecantControl.BLOCKED, SeepageControl.PUMP_FAULT, .SUMP_HIGH, .OVERFLOW, SeepageMonitor.ANOMALY, .TURB_HIGH, .PIPING, TrendMonitor.WARN, TreatmentControl.PERMIT_REACHED, SpillwayMonitor.BLOCKED, PumpStation.OVERPRESSURE, .PUMP_FAULT, InspectionScheduler.OVERDUE, .EQ_LATCH, BAND = 2, BAND = 3 |
+| SurveillanceStatus | the matching outputs above, plus TSF.H, L1_FAULT, L2_FAULT, LEVEL_LOST (SAFE), PP_LOST, AMBER, RED (PIEZO), InspectionScheduler.BAND |
+| EventLog | T ← SimTime; WORD1 ← TSF.ALARMS; WORD2 ← AlarmPack2.WORD |
+
+**WRITE #2 sources**:
+- `Phase` ← `TSF.Phase`;
+- `Spig1..4` ← DepositionControl.S1..S4;
+- `DecPos` ← DecantControl.POS;
+- `SumpRun1/2` ← SeepageControl.P1/P2;
+- `TreatPos` ← TreatmentControl.POS;
+- `EAEPhase`, `EAEHsp`, `EAEMol`, `EAEQff`, `EAEOptOn` ← LifecycleManager.PHASE, H_SP, MOL, Q_FF, OPT_ON (the
+  optimizer works to the same targets);
+- `AlarmWord2` ← AlarmPack2.WORD;
+- `StatusWord` ← SurveillanceStatus.STATUS_WORD;
+- `EventCount` ← EventLog.COUNT.
+
+In the lifecycle build, `EAECap` in WRITE #1 is OutflowAllocator.CAP.
+
+**Done when:**
+- the run passes day 5 and the HMI shows "Stage change requested: closure";
+- after you press Confirm, LifecycleManager.PHASE = 2, the reclaim plant stops (PLANT_ON FALSE), the decant opens,
+  and the level follows the closure curve (H_SP falls 0.05 m/day);
+- `--compare-eae` passes on T_PHASE (Step 6).
+
 ## Step 5: HMI
 
-Build the HMI with the Symbol Editor (Simulation HMI). Recommended screens:
+The full lifecycle HMI is specified in **`HMI_SPEC.md`**, with a mock-up per screen. The storm-only build needs
+just these screens:
 
 1. **Overview**:
    - pond level bar with lines at the HH level (7.7 m) and the limit (8.0 m);
@@ -261,7 +364,9 @@ Build the HMI with the Symbol Editor (Simulation HMI). Recommended screens:
    - time to DUE_T; OVERDUE alarm;
    - **Inspection done** button (InspectionScheduler.DONE).
 6. **Presenter panel**: buttons that write TRUE to `Model.Fault.PumpTrip`, `L1Freeze`, `LevelsLost`, `ValveClosed`,
-   `Earthquake`, `KillOptimizer` (a second OPCUA_WRITE, fired by the button).
+   `Earthquake`, `KillOptimizer` (a separate OPCUA_WRITE, fired by the button). The lifecycle build adds
+   `SpigotBlock`, `SumpPumpFail`, `DecantBlock`, `Piping`, `PressureCreep`, `SpillwayDebris` and `CrewRepair`
+   (the crew fixes everything found; then press the matching RESET buttons).
 
 Buttons should give a one-scan pulse: the blocks latch what they need.
 
@@ -276,6 +381,9 @@ Buttons should give a one-scan pulse: the blocks latch what they need.
    ```
 
 **Done when:** PASS, meaning a peak level within 0.02 m and the same mode sequence as the reference.
+
+For the lifecycle build, do the same with `--live-scenario T_PHASE` and confirm the stage change about 6 scans
+after the prompt (the reference operator answers after 30 minutes).
 
 The operator's timing matters, because approvals change pumping (inspections don't):
 

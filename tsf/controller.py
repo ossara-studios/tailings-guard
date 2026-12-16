@@ -18,13 +18,18 @@ def _ok(x):
 class FixedRulesController:
     """Constant reclaim at the plant's mean demand. When the high-level alarm on transmitter L1 is on,
     the operator starts a manual drawdown at full pump capacity after their response time and stops it
-    once the level is 0.5 m below the alarm. Only the pump's own low-level trip, no other limits."""
+    once the level is 0.5 m below the alarm. A lowering ordered by the engineer (weekly review) is pumped at the
+    OMS manual's rate: MOL_RECOVER_FRAC of the drawdown limit, like the agent. Only the pump's own low-level
+    trip, no other limits."""
     name = "fixed_rules"
 
     def __init__(self, p: P, operator):
         self.p, self.op = p, operator
         self.alarm_t = None
         self.drawdown = False
+        self.reduce = False                  # engineer ordered the pond lowered (piping / pressure trend found)
+        self.lowering = False
+        self.lower_to = None
         self.mode_log, self.events = [], []
 
     def scan(self, s, rec=None):
@@ -39,10 +44,25 @@ class FixedRulesController:
             self.drawdown, self.alarm_t = False, None
         elif not self.drawdown:
             self.alarm_t = None
-        q = s["pump_cap"] if self.drawdown else p.demand_mean
+        tgt = None                                        # a lowering ordered by the engineer: pump down
+        if self.reduce:                                   # piping / pressure trend: hold 0.5 m lower
+            tgt = p.h_op - p.mol_reduce_m
+        if self.lower_to is not None:                     # weekly review found the pond above its MOL
+            tgt = self.lower_to if tgt is None else min(tgt, self.lower_to)
+        if tgt is not None and _ok(l1):
+            self.lowering = l1 > (tgt if self.lowering else tgt + 0.1)
+            if s["cp_frac"] >= p.cp_high:
+                self.lowering = False                     # nowhere to put the water: wait
+            if not self.lowering and self.lower_to is not None and l1 <= self.lower_to:
+                self.lower_to = None                      # order carried out
+        q = p.demand_mean
+        if self.lowering:
+            q = p.demand_mean + p.mol_recover_frac * p.max_dd * p.area(l1) / 86400
+        if self.drawdown:
+            q = s["pump_cap"]
         if _ok(l1) and l1 < p.h_min + 0.3:
             q = 0.0
-        mode = "MANUAL_DRAWDOWN" if self.drawdown else "FIXED"
+        mode = "MANUAL_DRAWDOWN" if (self.drawdown or self.lowering) else "FIXED"
         self.mode_log.append(mode)
         return max(0.0, min(q, s["pump_cap"])), dict(mode=mode, alarms=[], pending=False)
 
@@ -75,7 +95,8 @@ class EAEController:
         f.L2, f.L2_OK = (s["L2"], True) if _ok(s["L2"]) else (0.0, False)
         f.PP1, f.PP1_OK = (s["PP1"], True) if _ok(s["PP1"]) else (0.0, False)
         f.PP2, f.PP2_OK = (s["PP2"], True) if _ok(s["PP2"]) else (0.0, False)
-        f.QPUMP, f.RAIN, f.CAP, f.DEMAND, f.CP_FRAC = s["Qpump"], s["rain"], s["pump_cap"], s["demand"], s["cp_frac"]
+        q_out = s["Qpump"] + s.get("DEC_FLOW", 0.0)        # measured pond outflow: reclaim pumps + decant
+        f.QPUMP, f.RAIN, f.CAP, f.DEMAND, f.CP_FRAC = q_out, s["rain"], s["pump_cap"], s["demand"], s["cp_frac"]
         f.REC_VALID = True                    # EAE wires TRUE; "no recommendation yet" is Rec.T = -1E18
         if rec is not None:
             f.REC_T, f.REC_Q, f.REC_INFEASIBLE = rec["t"], rec["q"], bool(rec.get("infeasible"))

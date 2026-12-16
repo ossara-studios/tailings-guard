@@ -25,6 +25,7 @@ if errorlevel 1 goto pipfail
 if "%~1"=="" (
   "%VPY%" run_demo.py --selftest
   "%VPY%" run_demo.py
+  "%VPY%" run_demo.py --life
 ) else (
   "%VPY%" run_demo.py %*
 )

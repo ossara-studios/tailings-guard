@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from .params import P
-from .weather import Weather, RecordWeather
+from .weather import Weather, RecordWeather, SeasonWeather
 from .plant import Faults, LOG_HEADER
 from .application import Site
 from .model import Model
@@ -12,7 +12,7 @@ from . import datalist
 DAY = 86400
 DAYS = 14
 STRATEGIES = ["fixed_rules", "reactive", "predictive"]
-STRATEGY_LABEL = {"fixed_rules": "Fixed rules (baseline)",
+STRATEGY_LABEL = {"fixed_rules": "Manual routine (today)",
                   "reactive": "Reactive level control (EAE)",
                   "predictive": "Predictive (EAE + optimizer)"}
 
@@ -37,10 +37,67 @@ SCENARIOS = {
     "A2_atacama_2015_design": dict(storm=0, record="data/atacama_2015_demo.csv", rain_target_mm=200,
                                    desc="the 2015 storm's real timing and shape, scaled to the 200 mm design storm"),
 }
+
+# ---- life stages: a routine season per stage, and the "routine slips" catalogue (docs/FAILURE_CATALOGUE.md) ----
+# season: days, rain events (day, mm, hours), life-stage plan [(day, phase)], starting pond level
+SEASONS = {
+    "R_OP": dict(days=30, events=[(5, 35, 12), (14, 60, 18), (23, 30, 10)], phases=[(0, 0)], h0=6.0,
+                 desc="operation: a wet month (35, 60 and 30 mm events)"),
+    "R_CM": dict(days=60, events=[(10, 40, 12), (35, 70, 18)], phases=[(0, 1)], h0=6.0,
+                 desc="care & maintenance: plant stopped, two rain events, crew visits weekly"),
+    "R_CL": dict(days=90, events=[(20, 50, 12), (55, 80, 18)], phases=[(0, 2)], h0=6.0,
+                 desc="closure: dewatering to 3.5 m at 0.05 m/day, water treated within a 30 000 m3/day permit"),
+    "R_PC": dict(days=92, events=[(20, 40, 12), (60, 90, 18)], phases=[(0, 3)], h0=4.8,
+                 desc="post-closure: passive spillway, no staff on site, quarterly visit"),
+    "T_PHASE": dict(days=20, events=[(12, 40, 12)], phases=[(0, 0), (5, 2)], h0=6.0,
+                    desc="the plant stops on day 5 and closure starts: the change of stage needs the operator's OK"),
+}
+D = DAY
+LIFE = {
+    # routine seasons, no faults
+    "R_OP": dict(season="R_OP"), "R_CM": dict(season="R_CM"), "R_CL": dict(season="R_CL"),
+    "R_PC": dict(season="R_PC"), "T_PHASE": dict(season="T_PHASE"),
+    # operation
+    "OP1_spigot_blocked": dict(season="R_OP", faults=dict(spigot_block=3 * D, spigot_ids=(0,)),
+                               desc="a wall spigot blocks on day 3"),
+    "OP2_spigots_not_rotated": dict(season="R_OP", slips=dict(skip=dict(spigot_rotation=(9, 30))),
+                                    desc="weekly spigot rotation skipped from day 9 (crew busy)"),
+    "OP3_sump_pump_fault": dict(season="R_OP", faults=dict(sump_pump_fail=4.875 * D, sump_pump_ids=(0,)),
+                                desc="the duty seepage sump pump fails at 21:00 on day 4"),
+    "OP4_pressure_creep": dict(season="R_OP", faults=dict(pp_creep=2 * D),
+                               desc="a toe drain clogs on day 2: pore pressure in the wall creeps up"),
+    "OP5_piping": dict(season="R_OP", faults=dict(piping=5.4 * D),
+                       desc="internal erosion starts on day 5.4: seepage and turbidity grow"),
+    # care & maintenance
+    "CM1_crew_away": dict(season="R_CM", slips=dict(crew_away=(30, 12)), faults=dict(sump_pump_fail=31 * D),
+                          desc="crew away days 30-42; the sump pump fails on day 31, 70 mm storm on day 35"),
+    "CM2_decant_blocked": dict(season="R_CM", faults=dict(decant_block=11.75 * D),
+                               desc="debris blocks 70 % of the decant inlet on day 11.75, half-way between crew visits"),
+    # closure
+    "CL1_closure_pushed": dict(season="R_CL", overrides=dict(closure_rate=0.25), slips=dict(rush_schedule=True),
+                               desc="dewatering schedule pushed to 0.25 m/day (limit 0.15 m/day for the wet slopes); "
+                                    "the crew pumps to the schedule, the agent to the slope limit"),
+    "CL2_storm_permit": dict(season="R_CL", events=[(20, 120, 18), (55, 80, 18)],
+                             desc="120 mm storm during dewatering: contingency pond vs discharge permit"),
+    # post-closure
+    "PC1_pressure_trend": dict(season="R_PC", faults=dict(pp_creep=10 * D),
+                               desc="a drain clogs on day 10, years after closure: slow pore-pressure rise"),
+    "PC2_piping": dict(season="R_PC", faults=dict(piping=15 * D, piping_per_day=0.3),
+                       desc="internal erosion starts on day 15 with no one on site"),
+    "PC3_spillway_debris": dict(season="R_PC", faults=dict(spillway_block=50 * D),
+                                desc="debris blocks 85 % of the spillway on day 50, after the quarterly visit; 90 mm storm on day 60"),
+}
+for _k, _v in LIFE.items():
+    _v.setdefault("desc", SEASONS[_v["season"]]["desc"])
+LIFE_STRATEGIES = ["fixed_rules", "predictive"]
+REPAIR_H = dict(spigot_block=8, sump_pump_fail=8, decant_block=24, piping=48, pp_creep=72, spillway_block=24)
+FAULT_TYPES = list(REPAIR_H)
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def make(scn, strat, overrides=None, weather_csv=None, fb_factory=None, rain_scale=None):
+    if scn in LIFE:
+        return make_life(scn, strat, overrides, fb_factory)
     cfg = SCENARIOS[scn]
     p = P(**(overrides or {}))
     if weather_csv:
@@ -54,6 +111,16 @@ def make(scn, strat, overrides=None, weather_csv=None, fb_factory=None, rain_sca
                   use_optimizer=(strat == "predictive"), opt_dead=cfg.get("opt_dead"))
     op = Operator(cfg.get("op_policy", "approve"), cfg.get("op_delay_h", p.operator_delay_h))
     return cfg, p, wx, model, Site(p, strat, op, fb_factory)
+
+
+def make_life(scn, strat, overrides=None, fb_factory=None):
+    cfg = dict(LIFE[scn])
+    sea = SEASONS[cfg["season"]]
+    p = P(**{**cfg.get("overrides", {}), **(overrides or {})})
+    wx = SeasonWeather(p, sea["days"], cfg.get("events", sea["events"]), sea["phases"])
+    model = Model(p, wx, Faults(**cfg.get("faults", {})), use_optimizer=(strat == "predictive"), h0=sea["h0"])
+    op = Operator("approve", p.operator_delay_h)
+    return cfg, p, wx, model, Site(p, strat, op, fb_factory, slips=cfg.get("slips"))
 
 
 def run(scn, strat, days=None, overrides=None, weather_csv=None):
@@ -70,28 +137,113 @@ def run_full(scn, strat, days=None, overrides=None, weather_csv=None, fb_factory
     data = datalist.build(wx, int(days * DAY / p.dt), p.dt)
     s, rec = model.sensors(), model.rec
     rows = []
+    crew = Crew(p, model.plant, site, cfg.get("slips"))
     for ext in data:
-        s["rain"], s["demand"] = ext["rain_mm_h"], ext["demand"]      # EAE's own data list values
+        s["rain"], s["demand"], s["phase"] = ext["rain_mm_h"], ext["demand"], ext.get("phase", 0)  # EAE's data list
+        s["slurry_on"] = ext["slurry"] > 0
+        s["VIS_SPILL_DEBRIS"] = model.plant.spill_blocked > 0       # what a person on site would see
         site.status(s)
         cmd, info = site.scan(s, rec)
-        s, rec = model.step(cmd, ext, dict(level=site.h_last, cap=site.station.CAP))
+        crew.step(s["t"])
+        s, rec = model.step(cmd, ext, site.optimizer_inputs())
         rows.append(model.plant.log[-1] + (info["mode"], int(info["pending"]), ";".join(info["alarms"]),
                                            round(info["score"], 2), info["band"]))
-    return metrics(scn, strat, p, model.plant, site, rows), rows, model.plant, site
+    return metrics(scn, strat, p, model.plant, site, rows, cfg, crew), rows, model.plant, site
+
+
+class Crew:
+    """People who fix what was found: a fault the strategy has noticed is repaired REPAIR_H hours later (after
+    the crew is back if it is away). Same repair times for both strategies; only the noticing differs."""
+
+    def __init__(self, p, plant, site, slips=None):
+        self.p, self.plant, self.site = p, plant, site
+        self.slips = slips or {}
+        self.detect = {}                                 # fault -> time noticed (after it started)
+        self.due = {}                                    # fault -> repair time
+        self.done = {}
+        self.false_alarms = 0
+
+    def started(self, name, t):
+        st = getattr(self.plant.f, name, None)
+        return st is not None and t >= st
+
+    def step(self, t):
+        for tf, what in self.site.findings():
+            if what in self.detect or what in self.done or not self.started(what, tf):
+                continue
+            self.detect[what] = tf
+            start = tf
+            away = self.slips.get("crew_away")
+            if away is not None and away[0] * DAY <= tf < (away[0] + away[1]) * DAY:
+                start = (away[0] + away[1]) * DAY
+            self.due[what] = start + REPAIR_H[what] * 3600
+            if what in ("piping", "pp_creep") and self.site.manual:
+                self.site.routine.reduce = True            # engineer orders the pond lowered
+        for what, td in list(self.due.items()):
+            if t >= td:
+                self.plant.repair(what)
+                self.site.repaired(what)
+                self.site.routine.work.log(t, self.site.phase, "repair", self.p.wk_repair_h)
+                self.done[what] = t
+                del self.due[what]
+
 
 
 CSV_HEADER = LOG_HEADER + ["mode", "approval_pending", "alarms", "insp_score", "insp_band"]
-I_LEVEL, I_BEACH, I_RU, I_Q, I_CP, I_TANK, I_BAND = 1, 3, 4, 5, 10, 11, 19
+_IX = {n: i for i, n in enumerate(CSV_HEADER)}
+I_LEVEL, I_BEACH, I_RU, I_Q, I_CP, I_TANK, I_BAND = (_IX[k] for k in ("level_m", "beach_m", "ru", "q_pump",
+                                                                      "cp_volume_m3", "tank_frac", "insp_band"))
+I_ALARMS, I_PHASE, I_VOL = _IX["alarms"], _IX["phase"], _IX["pond_volume_m3"]
 
 
-def metrics(scn, strat, p, plant, site, rows):
+def design_mol(p, rows):
+    """Maximum operating level the plan sets at each step (the same for every strategy: the design basis)."""
+    from .eae_fbs import LifecycleManager
+    m = LifecycleManager(p)
+    out = []
+    for k, r in enumerate(rows):
+        m.T, m.PHASE_REQ, m.H, m.CONFIRM = k * p.dt, int(r[I_PHASE]), r[I_LEVEL], True
+        m.run()
+        out.append(m.MOL)
+    return out
+
+
+def workload(p, site, days, crew=None):
+    """People's hours: the routine tasks plus prompts answered, inspections asked for, trip resets."""
+    w = site.routine.work
+    extra = {}
+    if not site.manual:
+        extra["approvals"] = (site.ctl.fb.gate.PROMPTS + site.phase_confirms) * p.wk_approval_h
+        h_insp = 0.0
+        last_trip = -1e18
+        for t, band in site.insp_bands:
+            if site.phase == 3:                            # post-closure: Yellow reviewed remotely, else a trip
+                if band == 1:
+                    h_insp += p.wk_remote_review_h
+                elif band >= 2:                            # travel once a week; the crew stays for follow-ups
+                    h_insp += p.wk_site_visit_h if t - last_trip > 7 * DAY else p.wk_event_insp_h
+                    last_trip = t if t - last_trip > 7 * DAY else last_trip
+            elif band >= 1:
+                h_insp += p.wk_event_insp_h
+        extra["agent_inspections"] = h_insp
+    extra["trip_resets"] = site.station.TRIPS * p.wk_reset_h
+    tasks = w.by_task()
+    for k, v in extra.items():
+        if v:
+            tasks[k] = tasks.get(k, 0.0) + v
+    total = sum(tasks.values())
+    return round(total, 1), round(total / (days / 7.0), 1), {k: round(v, 1) for k, v in sorted(tasks.items())}
+
+
+def metrics(scn, strat, p, plant, site, rows, cfg=None, crew=None):
     L = plant.log
     hrs = p.dt / 3600
     w = int(DAY / p.dt)
     # drawdown-limit compliance: level drop rate vs the engineer's limit (0.30 m/day, 0.10 m/day with pore
     # pressure above amber). Above the HH reset level, overtopping risk has priority and the limit is doubled.
     # Judged on 6 h windows against the highest limit that applied anywhere in the window.
-    lim = [(p.max_dd_amber if l[I_RU] > p.ru_amber else p.max_dd) * (2 if l[I_LEVEL] > p.h_hh_reset else 1) for l in L]
+    lim = [(p.max_dd_amber if l[I_RU] > p.ru_amber else p.max_dd if l[I_PHASE] < 2 else p.closure_dd)
+           * (2 if l[I_LEVEL] > p.h_hh_reset else 1) if l[I_PHASE] < 3 else 1e9 for l in L]   # post-closure: passive
     w6 = int(6 * 3600 / p.dt)
     breach = 0
     for i in range(w6, len(L)):
@@ -111,7 +263,7 @@ def metrics(scn, strat, p, plant, site, rows):
         for b, k in enumerate(["insp_green_h", "insp_yellow_h", "insp_orange_h", "insp_red_h"]):
             insp[k] = round(bands.count(b) * hrs, 1)
         insp["inspections_done"] = site.insp.DONE_COUNT
-        insp["inspection_overdue_h"] = round(sum("INSPECTION_OVERDUE" in r[17] for r in rows) * hrs, 1)
+        insp["inspection_overdue_h"] = round(sum("INSPECTION_OVERDUE" in r[I_ALARMS] for r in rows) * hrs, 1)
         # lead time: from the first Yellow-or-higher alert to the first limit crossing (level or pore pressure red)
         first_alert = next((r[0] for r in rows if r[I_BAND] >= 1), None)
         first_orange = next((r[0] for r in rows if r[I_BAND] >= 2), None)
@@ -122,13 +274,40 @@ def metrics(scn, strat, p, plant, site, rows):
                 insp["lead_time_h"] = round((crossing - first_alert) * 24, 1)
         if first_orange is not None:
             insp["first_orange_day"] = round(first_orange, 2)
-        eq = next((r[0] for r in rows if "EARTHQUAKE" in r[17]), None)
+        eq = next((r[0] for r in rows if "EARTHQUAKE" in r[I_ALARMS]), None)
         if eq is not None:
-            done = next((r[0] for r in rows if r[0] > eq and "EARTHQUAKE" not in r[17]), None)
+            done = next((r[0] for r in rows if r[0] > eq and "EARTHQUAKE" not in r[I_ALARMS]), None)
             if done is not None:
                 insp["earthquake_to_inspection_h"] = round((done - eq) * 24, 1)
 
     supplied = plant.draw
+    days = len(L) * p.dt / DAY
+    mol = design_mol(p, rows)
+    wk_total, wk_week, wk_tasks = workload(p, site, days, crew)
+    det = {}
+    if crew is not None:
+        for name in FAULT_TYPES:
+            ts = getattr(plant.f, name, None)
+            if ts is not None and ts < days * DAY:
+                ts = plant.effect.get(name, ts) if name == "spigot_block" else ts   # from when it mattered
+                td = crew.detect.get(name)
+                det[name] = round((td - ts) / 3600, 1) if td is not None else None
+    life = dict(
+        hours_above_mol=round(sum(l[I_LEVEL] > m for l, m in zip(L, mol)) * hrs, 1),
+        max_above_mol_m=round(max(l[I_LEVEL] - m for l, m in zip(L, mol)), 2),
+        hours_beach_below_target=round(sum(l[I_BEACH] < p.beach_target - p.beach_band for l in L) * hrs, 1),
+        avg_pond_volume_Mm3=round(plant.vol_sum / (len(L) * p.dt) / 1e6, 3),
+        untreated_release_m3=round(plant.cp_spill + plant.sump_overflow + plant.spill),
+        sump_overflow_m3=round(plant.sump_overflow),
+        over_permit_m3=round(plant.over_permit),
+        treated_m3=round(plant.treated),
+        decanted_m3=round(plant.decanted),
+        seepage_returned_m3=round(plant.sump_returned),
+        spillway_m3=round(plant.spillway_out),
+        workload_h=wk_total, workload_h_per_week=wk_week, workload_tasks=wk_tasks,
+        detection_delay_h=det,
+        final_beach_m=round(L[-1][I_BEACH], 1),
+    )
     return dict(
         scenario=scn, strategy=strat,
         peak_level_m=round(max(l[I_LEVEL] for l in L), 2),
@@ -159,5 +338,5 @@ def metrics(scn, strat, p, plant, site, rows):
         fallback_h=round(modes.count("FALLBACK") * hrs, 1),
         safe_mode_h=round(modes.count("SAFE") * hrs, 1),
         final_level_m=round(plant.h, 2),
-        **insp,
+        **insp, **life,
     )
