@@ -4,7 +4,7 @@ Generated from `eae/fb/*.st` by `python run_demo.py --port-kit`. In EAE, create 
 
 ## AlarmPack
 
-Packs the TSF_WaterControl alarm flags into one DWORD for the HMI, the audit log and Model.In.AlarmWord, and works out the displayed mode (4 = HH while the interlock is on, unless in SAFE mode). Bit order (bit 0 first): LEVEL_DISAGREE, L1_FAULT, L2_FAULT, LEVEL_LOST, PP_LOST, FORECAST_CAPACITY, OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN. Events: REQ -> ALGORITHM REQ -> CNF
+Packs the TSF_WaterControl alarm flags into one DWORD for the HMI, the audit log and Model.In.AlarmWord, and works out the displayed mode (4 = HH while the interlock is on, unless in SAFE mode). Bit order (bit 0 first): LEVEL_DISAGREE, L1_FAULT, L2_FAULT, LEVEL_LOST, PP_LOST, FORECAST_CAPACITY, OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN, REC_INVALID, REC_LOW. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -25,6 +25,8 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | A12 | BOOL |  |
 | input | A13 | BOOL |  |
 | input | A14 | BOOL |  |
+| input | A15 | BOOL |  |
+| input | A16 | BOOL |  |
 | input | MODE | INT |  |
 | input | HH | BOOL |  |
 | output | WORD | DWORD |  |
@@ -580,7 +582,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 ## ModeSelect
 
-Chooses the reclaim flow request: SAFE (3) no valid level: level control on the soft-sensor level PREDICTIVE (1) fresh optimizer recommendation FALLBACK (2) optimizer stale: conventional level control LEVEL_CONTROL (0) reactive strategy (USE_OPT = FALSE) Events: REQ -> ALGORITHM REQ -> CNF
+Chooses the reclaim flow request: SAFE (3) no valid level: level control on the soft-sensor level PREDICTIVE (1) fresh, valid optimizer recommendation, never below a floor FALLBACK (2) optimizer stale, invalid (Watchdog) or below the floor for REC_LOW_S: level control LEVEL_CONTROL (0) reactive strategy (USE_OPT = FALSE) Floor: the smaller of level control's flow and plant demand, less REC_FLOOR_TOL, and never above the pumps' capacity CAP. The working optimizer never goes below it. A recommendation under the floor is raised to it and REC_LOW (alarm) is set. Under the floor for REC_LOW_S, the optimizer is treated as broken: FALLBACK until a recommendation clears the floor. So a broken optimizer that outputs 0 cannot fill the storm room. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -591,11 +593,21 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | REC_Q | LREAL |  |
 | input | REC_INFEASIBLE | BOOL |  |
 | input | Q_LEVEL | LREAL |  |
+| input | DEMAND | LREAL |  |
+| input | CAP | LREAL |  |
+| input | T | LREAL |  |
 | parameter | USE_OPT | BOOL | TRUE |
+| parameter | REC_FLOOR_TOL | LREAL | 0.05 |
+| parameter | REC_LOW_S | LREAL | 3600.0 |
 | output | MODE | INT |  |
 | output | Q_REQ | LREAL |  |
 | output | FORECAST_CAPACITY | BOOL |  |
 | output | OPTIMIZER_STALE | BOOL |  |
+| output | REC_LOW | BOOL |  |
+| internal | low_last | BOOL |  |
+| internal | low_t | LREAL |  |
+| temp | floor | LREAL |  |
+| temp | low | BOOL |  |
 
 ## OutflowAllocator
 
@@ -987,7 +999,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 ## Watchdog
 
-The optimizer's recommendation is fresh if it exists (Model.Rec.T is -1E18 until the first one) and is no older than WATCHDOG_S (simulated time). Events: REQ -> ALGORITHM REQ -> CNF
+The optimizer's recommendation is used only if it exists (Model.Rec.T is -1E18 until the first one), is no older than WATCHDOG_S (simulated time) and its value makes sense: a number (not NaN), not negative and not above the installed outflow capacity REC_QMAX (pumps plus decant; in closure the recommendation is total outflow) (+inf fails this too). An invalid value is treated like a stale one: FRESH goes FALSE, so ModeSelect falls back to level control, and REC_BAD raises the REC_INVALID alarm. NaN test: REC_Q <> REC_Q is TRUE only for NaN (IEEE 754). Verify on the target runtime (BUILD_GUIDE). Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -996,5 +1008,11 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | T | LREAL |  |
 | input | REC_T | LREAL |  |
 | input | REC_VALID | BOOL |  |
+| input | REC_Q | LREAL |  |
 | parameter | WATCHDOG_S | LREAL | 7200.0 |
+| parameter | REC_QMAX | LREAL | 4.8 |
 | output | FRESH | BOOL |  |
+| output | REC_BAD | BOOL |  |
+| output | BAD_COUNT | DINT |  |
+| internal | bad_last | BOOL |  |
+| internal | have | BOOL |  |

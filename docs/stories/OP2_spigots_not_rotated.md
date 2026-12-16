@@ -35,5 +35,3 @@ A short beach brings the pond to the wall, where seepage and pore pressure rise.
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
 **Standard:** GISTM Req. 6.4 (OMS Manual); MAC OMS Guide (routine operation tasks).
-
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

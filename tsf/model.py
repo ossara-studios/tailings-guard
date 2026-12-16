@@ -15,11 +15,13 @@ from .optimizer import Optimizer
 
 
 class Model:
-    def __init__(self, p, wx, faults=None, fc_mode="normal", use_optimizer=True, opt_dead=None, h0=None, cp0=None):
+    def __init__(self, p, wx, faults=None, fc_mode="normal", use_optimizer=True, opt_dead=None, h0=None, cp0=None,
+                 opt_bad=None):
         self.p, self.wx, self.fc_mode = p, wx, fc_mode
         self.plant = Plant(p, faults or Faults(), h0=h0, phase0=wx.ext(0.0).get("phase", 0), cp0=cp0)
         self.opt = Optimizer(p) if use_optimizer else None
         self.opt_dead = opt_dead if opt_dead is not None else 1e18
+        self.opt_bad = opt_bad                      # fault injection: (t0, q) the optimizer outputs q from t0 on
         self.optimizer_killed = False
         self.rec = None
         self.last_opt = -1e18
@@ -43,6 +45,8 @@ class Model:
                                           mol=eae["mol"], q_ff=eae.get("q_ff", 0.0))
         else:
             return
+        if self.opt_bad is not None and t >= self.opt_bad[0]:
+            self.rec = dict(self.rec, q=float(self.opt_bad[1]))
         self.last_opt = t
 
     def step(self, cmd, ext, eae):

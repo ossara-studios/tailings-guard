@@ -321,8 +321,8 @@ def summary_md(res):
          "routine** does what an operating, maintenance and surveillance (OMS) manual prescribes, at the "
          "frequencies in `tsf/routine.py`. It lowers the pond at the manual's slope-limit rate and starts no pump "
          "for a trivial flow. The **agent** is the EAE application.", "",
-         "Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated against an OMS manual "
-         "and an industry contact before pitching.", "",
+         "Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated with a site's OMS "
+         "manual.", "",
          "## Routine seasons (no faults)", "",
          "| Stage | Season | Workload h/week (manual / agent) | Hours above MOL | Slope-limit breach h | "
          "Avg water held Mm³ | Untreated release m³ |", "|---|---|---|---|---|---|---|"]
@@ -397,6 +397,16 @@ def catalogue_md(res):
     return "\n".join(L)
 
 
+REAL_LINK = {
+    "OP3_sump_pump_fault": "**A real case:** at Sino-Metals (Zambia, 2025) seepage and erosion went unchecked between "
+                           "inspections. See its replay in [`docs/INCIDENTS.md`](../INCIDENTS.md).",
+    "OP5_piping": "**A real case:** internal erosion through the wall at Sino-Metals (Zambia, 2025). See its replay in "
+                  "[`docs/INCIDENTS.md`](../INCIDENTS.md).",
+    "CM2_decant_blocked": "**A real case:** at Brumadinho (Brazil, 2019) a disconnected dewatering line went unnoticed "
+                          "at an idle dam. See its replay in [`docs/INCIDENTS.md`](../INCIDENTS.md).",
+}
+
+
 def story_md(res, k):
     s, m, a = STORY[k], res[k][MANUAL]["r"], res[k][AGENT]["r"]
     b = {st: res[LIFE[k]["season"]][st]["r"] for st in (MANUAL, AGENT)}
@@ -423,8 +433,9 @@ def story_md(res, k):
     L += [f"| {a_} | {b_} | {c_} | {d_} |" for a_, b_, c_, d_ in rows]
     L += ["", "Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can "
               "leave the routine run with fewer hours above MOL or of short beach than its season without the slip."]
-    L += ["", f"**Standard:** {s['ref']}.", "",
-          "*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*", ""]
+    L += ["", f"**Standard:** {s['ref']}.", ""]
+    if k in REAL_LINK:
+        L += [REAL_LINK[k], ""]
     return "\n".join(L)
 
 

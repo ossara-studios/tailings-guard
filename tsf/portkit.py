@@ -7,6 +7,7 @@
   eae/data/DataReplay_<scenario>.st   the data list as a DataReplay function block (array initialisation)
   eae/test_vectors/<FB>.csv   per-scan inputs and outputs of each block in the S2 reference run
   eae/test_vectors/T_PHASE/   the same for a life-stage run (operation -> closure, every new block active)
+  eae/test_vectors/C1_chinchorro_2024/   the same for the Chinchorro replay (real rain, forecast as issued)
 
 The .st files in eae/fb/ are written by hand and are the source of truth; the self-test runs them.
 """
@@ -251,7 +252,8 @@ def write_test_vectors(out_dir, scn="S2_extreme_storm"):
                 w.writerow([i, row[0], inst] + [repr(v) if isinstance(v, float) else v for v in row[2:]])
 
 
-def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design", "T_PHASE", "R_CL"), records=()):
+def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design", "T_PHASE", "R_CL",
+                     "C1_chinchorro_2024"), records=()):
     EAE.mkdir(exist_ok=True)
     write_params(EAE / "params.csv")
     write_interfaces(EAE / "INTERFACES.md")
@@ -265,4 +267,5 @@ def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_des
         ok &= check_datareplay(rows, st_path)
     write_test_vectors(EAE / "test_vectors")
     write_test_vectors(EAE / "test_vectors" / "T_PHASE", "T_PHASE")
+    write_test_vectors(EAE / "test_vectors" / "C1_chinchorro_2024", "C1_chinchorro_2024")
     return ok

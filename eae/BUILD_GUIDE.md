@@ -188,8 +188,8 @@ same way for the blocks that have INIT.
 | LC | H ← SAFE.H, DEMAND ← DEMAND, H_SP ← H_SP, Q_FF ← Q_FF |
 | PIEZO | PP1 ← PP1, Q1_OK ← PP1_OK, PP2 ← PP2, Q2_OK ← PP2_OK |
 | INFLOW | T ← T, H ← SAFE.H, QPUMP ← QPUMP, LEVEL_OK ← SEL.LEVEL_OK, QIN_MODEL ← SAFE.QIN_MODEL |
-| WD | T ← T, REC_T ← REC_T, REC_VALID ← REC_VALID |
-| MODE | LEVEL_OK ← SEL.LEVEL_OK, FRESH ← WD.FRESH, REC_Q ← REC_Q, REC_INFEASIBLE ← REC_INFEASIBLE, Q_LEVEL ← LC.Q |
+| WD | T ← T, REC_T ← REC_T, REC_VALID ← REC_VALID, REC_Q ← REC_Q |
+| MODE | LEVEL_OK ← SEL.LEVEL_OK, FRESH ← WD.FRESH, REC_Q ← REC_Q, REC_INFEASIBLE ← REC_INFEASIBLE, Q_LEVEL ← LC.Q, DEMAND ← DEMAND, CAP ← CAP, T ← T |
 | HHI | H ← SAFE.H, CAP ← CAP, Q_IN ← MODE.Q_REQ |
 | GBASE | DEMAND ← DEMAND, LQ ← LC.Q, PLANT_ON ← PLANT_ON |
 | GATE | MODE ← MODE.MODE, HH ← HHI.HH, Q_IN ← HHI.Q_OUT, DEMAND ← GBASE.Q, T ← T, APPROVE ← APPROVE, REJECT ← REJECT |
@@ -198,7 +198,7 @@ same way for the blocks that have INIT.
 | PPG | Q_IN ← DDG.Q_OUT, RED ← PIEZO.RED, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, CAP ← CAP |
 | RAMP | Q_IN ← PPG.Q_OUT, **Q_LAST ← PIL.Q_OUT** (feedback), HH ← HHI.HH, CAP ← CAP |
 | PIL | Q_IN ← RAMP.Q_OUT, LEVEL_OK ← SEL.LEVEL_OK, H ← SAFE.H, CAP ← CAP |
-| PACK | A0 ← SEL.DISAGREE, A1 ← SEL.L1_FAULT, A2 ← SEL.L2_FAULT, A3 ← SAFE.LEVEL_LOST, A4 ← PIEZO.PP_LOST, A5 ← MODE.FORECAST_CAPACITY, A6 ← MODE.OPTIMIZER_STALE, A7 ← HHI.HH, A8 ← GATE.A_PENDING, A9 ← GATE.A_REJECTED, A10 ← CPG.CP_FULL, A11 ← DDG.LIMITING, A12 ← PIEZO.AMBER, A13 ← PIEZO.RED, A14 ← PIL.DRY_RUN, MODE ← MODE.MODE, HH ← HHI.HH |
+| PACK | A0 ← SEL.DISAGREE, A1 ← SEL.L1_FAULT, A2 ← SEL.L2_FAULT, A3 ← SAFE.LEVEL_LOST, A4 ← PIEZO.PP_LOST, A5 ← MODE.FORECAST_CAPACITY, A6 ← MODE.OPTIMIZER_STALE, A7 ← HHI.HH, A8 ← GATE.A_PENDING, A9 ← GATE.A_REJECTED, A10 ← CPG.CP_FULL, A11 ← DDG.LIMITING, A12 ← PIEZO.AMBER, A13 ← PIEZO.RED, A14 ← PIL.DRY_RUN, A15 ← WD.REC_BAD, A16 ← MODE.REC_LOW, MODE ← MODE.MODE, HH ← HHI.HH |
 
 **Outputs**
 
@@ -210,6 +210,36 @@ same way for the blocks that have INIT.
 | For InspectionScheduler | LEVEL_OK ← SEL.LEVEL_OK, L1_FAULT ← SEL.L1_FAULT, L2_FAULT ← SEL.L2_FAULT, PP_LOST ← PIEZO.PP_LOST, AMBER ← PIEZO.AMBER, HH ← HHI.HH, FRESH ← WD.FRESH |
 
 This is exactly `TSF_WaterControl.run()` in `tsf/eae_fbs.py`, if you want to read it as code.
+
+### Checks on the optimizer's recommendation
+
+The optimizer's only output that reaches equipment is `REC_Q`, the total reclaim flow. Too high a value was
+always bounded (approval gate, guards, ramp, pump capacity). Too low or invalid values are now caught as well:
+- **Watchdog**: a NaN, negative or above-capacity value counts as invalid (`REC_QMAX` = installed outflow:
+  three pumps plus the decant at the crest; in closure the recommendation is total outflow, not pumping only). It is handled like a
+  stale recommendation (FALLBACK to level control) and raises alarm `REC_INVALID`; `BAD_COUNT` counts them. The
+  NaN test is `REC_Q <> REC_Q`. **Check on the target runtime** that this is TRUE for NaN (IEEE 754): write NaN
+  to `Model.Rec.Q` from the model server (`--model-server` has no switch for it; set it in a Python shell) and
+  watch the alarm.
+- **ModeSelect**: a valid recommendation is never applied below a floor: the smaller of level control's flow and
+  plant demand, less `REC_FLOOR_TOL`, never above `CAP`. Under the floor it is raised and alarm `REC_LOW` is set.
+  Under it for `REC_LOW_S` (1 h), EAE falls back to level control.
+- In every committed run the working optimizer stays above the floor (closest: 0.018 m³/s under level control or
+  demand, inside the 0.05 tolerance). One run changed: in S13 (discharge valve shut), the recommendation made
+  while the pumps were tripped (pump nothing) is no longer applied for up to an hour after they restart. It
+  is still 0 h above the limit, and make-up water bought falls from 1,357 to 253 m³.
+- Not added: a floor at level control's flow above the maximum operating level. Above MOL the optimizer often
+  pumps less than level control on purpose (the contingency pond is nearly full, and overflowing it is a
+  release). A floor there changed real results, so the check above is the one used. With the
+  optimizer forced to NaN, −1, 0, 0.3, 5.0 or +inf, the 200 mm storms give exactly the EAE-alone result
+  (self-test, Python and Structured Text).
+
+### Valve travel
+
+Valve positions (decant, treatment feed, make-up) can step from 0 to 100 % in one 5-minute scan in the model.
+Real actuators have a travel time and a site may limit it further (water hammer, treatment plant inflow). Add a
+per-valve travel-rate limit in EAE when porting (site settings: `DEC_RATE`, `TREAT_RATE`, `MAKEUP_RATE`, %/min),
+set from the valve datasheets. Not modelled here.
 
 ## Step 4: the scan cycle (application network)
 
@@ -391,6 +421,52 @@ The operator's timing matters, because approvals change pumping (inspections don
   `--operator-delay-h 0`. Expect differences of 0.
 - **Live operator.** The default reference approves 30 minutes (6 scans) after each prompt. Pressing Approve
   roughly 6 scans after the prompt gives a near-identical run.
+
+### Replay a real failure: Chinchorro, 13 June 2024
+
+`eae/data/DataReplay_C1_chinchorro_2024.st` is the real rain before the overtopping (ERA5), and the model server
+gives the optimizer the forecast as it was actually issued. Two EAE parameters differ from the standard facility:
+
+| Block | Parameter | Standard | Chinchorro |
+|---|---|---|---|
+| ContingencyPondGuard | `CREST` | 10.0 m | **9.0 m** |
+| SafeModeEstimator | `CATCH` | 12,000,000 m² | **28,000,000 m²** |
+
+1. Set the two parameters, swap the DataReplay block for the Chinchorro one, start the model server with
+   `python run_demo.py --model-server --live-scenario C1_chinchorro_2024`.
+2. Run to the end of the list, then compare:
+   `python run_demo.py --compare-eae results/eae_run_C1_chinchorro_2024.csv --live-scenario C1_chinchorro_2024`.
+3. Expected (reference): peak 8.28 m, no overtopping. Test vectors: `eae/test_vectors/C1_chinchorro_2024/`.
+
+For the live demo this is the strongest run: real rain, a real issued forecast, and the HMI showing the agent
+hold the pond below a crest that today's routine overtops.
+
+## Security: IEC 62443 zones and conduits
+
+The demo runs OPC UA with security mode **None** on one PC. A site deployment would use this structure:
+
+| Zone | What is in it | Security level target |
+|---|---|---|
+| Control | EAE (Soft dPAC or dPAC), I/O, pump and valve drives, the interlocks | highest: no direct path from IT |
+| Supervisory | EAE HMI, operator approvals, event log | high |
+| IT | optimizer, forecast ingest, reporting | medium |
+| External | weather forecast service | untrusted |
+
+| Conduit | Carries | Protection on site |
+|---|---|---|
+| OPC UA READ group | readings and the optimizer's recommendation into EAE | Sign&Encrypt, X.509 certificates, read-only role |
+| OPC UA WRITE group | EAE's commands and status out | Sign&Encrypt, certificates, the only writer to the equipment nodes |
+| Forecast feed | weather service → optimizer | outbound HTTPS from IT only, via a DMZ |
+
+What the design already gives:
+- The optimizer never touches equipment. Its single output, a flow recommendation, goes through EAE's Watchdog
+  (age and value checks), ModeSelect (floor, fallback), the approval gate, the guards and the pump interlocks.
+- Interlocks (HH, dry run, overpressure) and the watchdog run in EAE, independent of the IT zone.
+- Losing the IT zone entirely is a tested case: S8 (optimizer stops) and S15 (optimizer outputs nonsense) fall
+  back to level control.
+
+What a deployment adds: Sign&Encrypt with certificates on both OPC UA groups, user roles for approvals on the HMI,
+a firewall or DMZ between the IT and supervisory zones, and logging of OPC UA sessions.
 
 ## Troubleshooting
 

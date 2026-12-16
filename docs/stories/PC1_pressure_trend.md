@@ -35,5 +35,3 @@ Post-closure is decades of nobody watching. A quarter is a long time for a dam u
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
 **Standard:** GISTM Req. 7.1 and 7.3 (monitoring at all phases, including closure), 7.4 (analyse data at the EOR's frequency).
-
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

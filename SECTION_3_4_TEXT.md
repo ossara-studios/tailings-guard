@@ -1,5 +1,5 @@
 ## Section 3 (link)
-<PASTE shared folder link here: upload this whole folder (or the zip), set "Anyone with the link can view">
+Section 3 link: (team adds the shared folder link at upload; set "Anyone with the link can view")
 
 ## Section 4 (how to run/assess)
 **What it is.** An agent in EcoStruxure Automation Expert that runs a mine tailings facility's water through the
@@ -25,8 +25,8 @@ No login needed. All graphs are already in `results/`.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 
-The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 117 self-checks, the
-16 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
+The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 130 self-checks, the
+17 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
 total). `README.md` also
 gives the manual venv steps.
 
@@ -36,16 +36,19 @@ gives the manual venv steps.
    dam). The question is whether today's routine reproduces the condition that came before the real failure, and
    whether the agent does.
    - **Brumadinho (2019):** wall pressure reaches the emergency level under today's routine (179 h, never
-     reported). With the agent it never does: the rise is reported within 7 days and the pond is lowered.
+     reported). The agent reports the rise within 7 days; at the chosen rate the wall never reaches red (at a
+     faster rise it does, after the report).
    - **Sino-Metals (2025):** internal erosion is found in 22 h instead of 6.8 days. The untreated release falls
      from 108,828 m³ to 9,344 m³.
    - **Chinchorro (2024):** with the forecast as it was actually issued, the agent keeps the pond 0.7 m below the
-     crest. Today's routine overtops and releases 69,898 m³.
+     crest. Today's routine overtops and releases 69,898 m³. Most of the gain is level control (with no forecast
+     the agent still holds 0.5 m below); with an 11 % larger catchment both overtop and the agent releases 84 %
+     less.
    - **Damages prevented:** 169,000 m³ of untreated release avoided across the three, about US$0.3-18 M at real
-     clean-up costs of US$2-104 per m³. What was at stake in the real events: 270 lives and a US$7 bn settlement
+     clean-up costs of US$2-104 per m³ (the high end includes managing the site afterwards). What was at stake in the real events: 270 lives and a US$7 bn settlement
      (Brumadinho); US$420 M claimed (Sino-Metals). These are not predictions.
 2. **`results/life/life_workload.png`.** People's hours per week, manual routine against the agent: 25 → 14 in
-   operation, 12 → 4 in care & maintenance, 19 → 10 in closure. The hours are assumptions to validate against an
+   operation, 12 → 3 in care & maintenance, 19 → 10 in closure. The hours are assumptions to validate against an
    OMS manual.
 3. **`results/life/life_detection.png` and `docs/FAILURE_CATALOGUE.md`.** Twelve ordinary slips, the kind that
    precede most real failures, each with a story card. Examples:
@@ -56,6 +59,7 @@ gives the manual venv steps.
    scaled up until each strategy lets the pond cross its 8.0 m limit.
    - Fixed rules survive 173 mm, EAE alone 178 mm, EAE with the forecast optimizer 220 mm.
    - Only ours survives the 200 mm design storm.
+   - In the storm scenarios the forecast is the rain that actually fell, with added error in amount (exact timing, one random seed); S3 and S4 show a missed and a 24 h late forecast. The Chinchorro replay is the test on a forecast as actually issued.
 5. **`results/strengths_A1_atacama_2015.png`, the real 2015 storm.**
    - Peak level 6.80 m against 7.29 m.
    - 0 h with dam-wall water pressure above its amber trigger, against 132 h.
@@ -65,8 +69,10 @@ gives the manual venv steps.
 **The EAE side.** `eae/BUILD_GUIDE.md` builds the application in EAE 25 (Soft dPAC).
 - EAE replays the weather list and drives the Python model over OPC UA.
 - It gates every recommendation through its limits, interlocks and operator approval.
-- The self-test proves the Structured Text reproduces the Python reference on every 5-minute step, in all 52
-  storm, life and real-failure runs.
+- `--st-check` drives every storm, life and real-failure run from the Structured Text files and matches the
+  Python reference on every 5-minute step.
+- If the optimizer outputs nonsense (NaN, negative, zero, too high), EAE raises an alarm and falls back to level
+  control: the 200 mm storm then gives exactly the EAE-alone result, never worse.
 - `run_windows.bat --rehearse --live-scenario A2_atacama_2015_design --speed 1200` runs the same loop live, with a
   Python stand-in for EAE.
 

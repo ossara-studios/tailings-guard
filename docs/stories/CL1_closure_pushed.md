@@ -35,5 +35,3 @@ Rapid drawdown is a known trigger of slope failure. Closure is when budgets and 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
 **Standard:** GISTM Req. 6.1 (close to the design intent), 6.5 (change management: a schedule change is reviewed); ICOLD Bulletin 121 (rapid drawdown).
-
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

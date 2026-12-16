@@ -35,5 +35,3 @@ Sites in care & maintenance are where routines thin out most, and where releases
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
 **Standard:** GISTM Req. 6.1 and 7.1 (operate and monitor at all phases), 6.4 (OMS Manual); MAC OMS Guide (temporary closure).
-
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

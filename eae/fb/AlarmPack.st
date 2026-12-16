@@ -2,7 +2,7 @@ FUNCTION_BLOCK AlarmPack
 (* Packs the TSF_WaterControl alarm flags into one DWORD for the HMI, the audit log and Model.In.AlarmWord,
    and works out the displayed mode (4 = HH while the interlock is on, unless in SAFE mode).
    Bit order (bit 0 first): LEVEL_DISAGREE, L1_FAULT, L2_FAULT, LEVEL_LOST, PP_LOST, FORECAST_CAPACITY,
-   OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN.
+   OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN, REC_INVALID, REC_LOW.
    Events: REQ -> ALGORITHM REQ -> CNF *)
 VAR_INPUT
     A0 : BOOL;
@@ -20,6 +20,8 @@ VAR_INPUT
     A12 : BOOL;
     A13 : BOOL;
     A14 : BOOL;
+    A15 : BOOL;
+    A16 : BOOL;
     MODE : INT;                 (* ModeSelect.MODE *)
     HH : BOOL;                  (* HighLevelInterlock.HH *)
 END_VAR
@@ -77,6 +79,12 @@ IF A13 THEN
 END_IF;
 IF A14 THEN
     w := w + 16384;
+END_IF;
+IF A15 THEN
+    w := w + 32768;
+END_IF;
+IF A16 THEN
+    w := w + 65536;
 END_IF;
 WORD := w;
 IF HH AND (MODE <> 3) THEN

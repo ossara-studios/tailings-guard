@@ -18,10 +18,13 @@ UNIT_COST = {
                 src=["https://thenarwhal.ca/?p=57024",
                      "https://enr.com/articles/3661-canadians-evaluating-damages-from-massive-tailings-pond-failure"]),
     "high": dict(usd_m3=104.0, case="Piney Point, Florida, 2021",
-                 note="US$85 M spent by the state by March 2022 (Florida DEP) for 215 million gallons "
-                      "(814,000 m3) of process water released to Tampa Bay = US$104/m3",
-                 src=["https://floridadep.gov/sites/default/files/Piney%20Point%20Updates%20March%202022.pdf",
-                      "https://www.floridamuseum.ufl.edu/earth-systems/blog/a-timeline-of-the-piney-point-wastewater-disaster"]),
+                 note="US$85 M spent by the state on clean-up by March 2022 (Florida Museum timeline) after 215 "
+                      "million gallons (814,000 m3) of process water were released to Tampa Bay = US$104/m3. That "
+                      "spending also covered managing the water left on site under a court-appointed receiver "
+                      "working toward closure (Florida DEP update), so it is an upper end: release response plus "
+                      "site management, not the release alone",
+                 src=["https://www.floridamuseum.ufl.edu/earth-systems/blog/a-timeline-of-the-piney-point-wastewater-disaster",
+                      "https://floridadep.gov/sites/default/files/Piney%20Point%20Updates%20March%202022.pdf"]),
 }
 # for context only (not used in the range): what has been paid and claimed for the Sino-Metals release
 SINO_CONTEXT = ("Sino-Metals had paid about US$0.59 M in compensation by September 2025 for about 50,000 m3 "

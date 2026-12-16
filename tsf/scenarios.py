@@ -32,6 +32,7 @@ SCENARIOS = {
     "S12_two_pumps_trip":     dict(storm=200, faults=dict(pump_trip=6.2 * DAY, pump_trip_n=2), desc="two pumps trip on day 6.2; one pump left"),
     "S13_valve_closed":       dict(storm=200, faults=dict(valve_closed=6.3 * DAY, valve_closed_h=3.0), desc="discharge valve shut for 3 h during the storm: overpressure trip"),
     "S14_earthquake":         dict(storm=200, faults=dict(earthquake=8.0 * DAY, pga_g=0.15), desc="0.15 g earthquake on day 8 with the pond high"),
+    "S15_optimizer_bad_output": dict(storm=200, opt_bad=(5.0 * DAY, 0.0), desc="optimizer keeps running but outputs 0 from day 5"),
     "A1_atacama_2015":        dict(storm=0, record="data/atacama_2015_demo.csv",
                                    desc="real March 2015 Atacama storm at Tierra Amarilla (105 mm in 48 h, ERA5 via Open-Meteo)"),
     "A2_atacama_2015_design": dict(storm=0, record="data/atacama_2015_demo.csv", rain_target_mm=200,
@@ -138,16 +139,19 @@ def make(scn, strat, overrides=None, weather_csv=None, fb_factory=None, rain_sca
     if scn in INCIDENTS:
         return make_incident(scn, strat, overrides, fb_factory)
     cfg = SCENARIOS[scn]
-    p = P(**(overrides or {}))
+    ov = dict(overrides or {})
+    bad = ov.pop("opt_bad", cfg.get("opt_bad"))      # (t0, q): the optimizer outputs q from t0 on
+    seed = ov.pop("fc_seed", 1)                      # random seed of the synthetic forecast error
+    p = P(**ov)
     if weather_csv:
         wx = RecordWeather(p, weather_csv)
     elif "record" in cfg:
         kw = dict(rain_scale=rain_scale) if rain_scale is not None else dict(rain_target_mm=cfg.get("rain_target_mm"))
-        wx = RecordWeather(p, ROOT / cfg["record"], **kw)
+        wx = RecordWeather(p, ROOT / cfg["record"], seed=seed, **kw)
     else:
         wx = Weather(p, storm_mm=cfg["storm"], forecast_shift_h=cfg.get("shift_h", 0.0))
     model = Model(p, wx, Faults(**cfg.get("faults", {})), fc_mode=cfg.get("fc", "normal"),
-                  use_optimizer=(strat == "predictive"), opt_dead=cfg.get("opt_dead"))
+                  use_optimizer=(strat == "predictive"), opt_dead=cfg.get("opt_dead"), opt_bad=bad)
     op = Operator(cfg.get("op_policy", "approve"), cfg.get("op_delay_h", p.operator_delay_h))
     return cfg, p, wx, model, Site(p, strat, op, fb_factory)
 
@@ -167,9 +171,10 @@ def make_incident(scn, strat, overrides=None, fb_factory=None):
     cfg = dict(INCIDENTS[scn])
     ov = {**cfg.get("overrides", {}), **(overrides or {})}
     fc = ov.pop("fc_mode", cfg.get("fc", "normal"))
+    faults = {**cfg.get("faults", {}), **ov.pop("faults", {})}   # sensitivity runs change a fault's rate
     p = P(**ov)
     wx = IncidentWeather(p, ROOT / cfg["record"], cfg["phase"])
-    model = Model(p, wx, Faults(**cfg.get("faults", {})), fc_mode=fc, use_optimizer=(strat == "predictive"),
+    model = Model(p, wx, Faults(**faults), fc_mode=fc, use_optimizer=(strat == "predictive"),
                   h0=cfg["h0"], cp0=cfg.get("cp0"))
     op = Operator("approve", p.operator_delay_h)
     return cfg, p, wx, model, Site(p, strat, op, fb_factory, slips=cfg.get("slips"))

@@ -36,4 +36,4 @@ Once a slip is found, the engineer may order the pond lowered for the rest of th
 
 **Standard:** GISTM Req. 6.4 (OMS Manual: maintenance), 7.4 (TARPs); ICOLD Bulletin 121 (decant structures).
 
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*
+**A real case:** at Brumadinho (Brazil, 2019) a disconnected dewatering line went unnoticed at an idle dam. See its replay in [`docs/INCIDENTS.md`](../INCIDENTS.md).

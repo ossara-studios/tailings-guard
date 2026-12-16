@@ -24,7 +24,7 @@ MODE_NAME = ["LEVEL_CONTROL", "PREDICTIVE", "FALLBACK", "SAFE", "HH"]
 # Alarm word (DWORD): bit i is set while alarm ALARM_BITS[i] is active
 ALARM_BITS = ["LEVEL_DISAGREE", "L1_FAULT", "L2_FAULT", "LEVEL_LOST", "PP_LOST", "FORECAST_CAPACITY",
               "OPTIMIZER_STALE", "LEVEL_HH", "APPROVAL_PENDING", "APPROVAL_REJECTED", "CP_HIGH",
-              "DRAWDOWN_LIMIT", "PP_AMBER", "PP_RED", "DRY_RUN"]
+              "DRAWDOWN_LIMIT", "PP_AMBER", "PP_RED", "DRY_RUN", "REC_INVALID", "REC_LOW"]
 BIT = {n: 1 << i for i, n in enumerate(ALARM_BITS)}
 
 # Operator answer held by the ApprovalGate (INT)
@@ -230,37 +230,65 @@ class InflowEstimator:
 
 
 class Watchdog:
-    """The optimizer recommendation is fresh if it is no older than WATCHDOG_S."""
+    """The optimizer recommendation is used only if it is no older than WATCHDOG_S and its value makes sense:
+    a number (not NaN), not negative, not above the installed outflow capacity (REC_QMAX: pumps plus decant). An invalid value is
+    treated like a stale one (FALLBACK to level control) and raises REC_BAD; BAD_COUNT counts the occurrences."""
 
     def __init__(self, p: P):
-        self.WATCHDOG_S = p.watchdog_s
-        self.T, self.REC_T, self.REC_VALID = 0.0, 0.0, False  # inputs
-        self.FRESH = False                                    # output
+        self.WATCHDOG_S, self.REC_QMAX = p.watchdog_s, p.rec_qmax
+        self.T, self.REC_T, self.REC_VALID, self.REC_Q = 0.0, 0.0, False, 0.0   # inputs
+        self.FRESH, self.REC_BAD, self.BAD_COUNT = False, False, 0               # outputs
+        self.bad_last = False
 
     def run(self):
-        self.FRESH = self.REC_VALID and self.REC_T > -1e17 and self.T - self.REC_T <= self.WATCHDOG_S
+        q = self.REC_Q
+        have = self.REC_VALID and self.REC_T > -1e17
+        self.REC_BAD = have and ((q != q) or q < 0.0 or q > self.REC_QMAX)
+        if self.REC_BAD and not self.bad_last:
+            self.BAD_COUNT += 1
+        self.bad_last = self.REC_BAD
+        self.FRESH = have and self.T - self.REC_T <= self.WATCHDOG_S and not self.REC_BAD
 
 
 class ModeSelect:
     """Chooses the flow request: optimizer recommendation (PREDICTIVE), level control (LEVEL_CONTROL or
-    FALLBACK when the optimizer is stale), or level control on the soft sensor (SAFE)."""
+    FALLBACK when the optimizer is stale, invalid or persistently too low), or level control on the soft sensor
+    (SAFE). A fresh recommendation is never applied below a floor: the smaller of level control's flow and plant
+    demand, less REC_FLOOR_TOL, and never above the pumps' capacity. The working optimizer never goes below it.
+    Under the floor the request is raised and REC_LOW is set; under it for REC_LOW_S the optimizer is treated as
+    broken and EAE falls back to level control until a recommendation clears the floor."""
 
     def __init__(self, p: P, use_optimizer=True):
         self.USE_OPT = use_optimizer
+        self.TOL, self.REC_LOW_S = p.rec_floor_tol, p.rec_low_s
         self.LEVEL_OK, self.FRESH, self.REC_Q, self.REC_INFEASIBLE, self.Q_LEVEL = False, False, 0.0, False, 0.0
+        self.DEMAND, self.CAP, self.T = 0.0, 0.0, 0.0                                       # inputs
         self.MODE, self.Q_REQ, self.FORECAST_CAPACITY, self.OPTIMIZER_STALE = M_LEVEL_CONTROL, 0.0, False, False
+        self.REC_LOW = False                                  # output / alarm
+        self.low_last, self.low_t = False, 0.0
 
     def run(self):
-        self.FORECAST_CAPACITY = self.OPTIMIZER_STALE = False
+        self.FORECAST_CAPACITY = self.OPTIMIZER_STALE = self.REC_LOW = False
         if not self.LEVEL_OK:
             self.MODE, self.Q_REQ = M_SAFE, self.Q_LEVEL
+            self.low_last = False
         elif self.USE_OPT and self.FRESH:
-            self.MODE, self.Q_REQ = M_PREDICTIVE, self.REC_Q
-            self.FORECAST_CAPACITY = self.REC_INFEASIBLE
+            floor = min(min(self.Q_LEVEL, self.DEMAND) - self.TOL, self.CAP)
+            low = self.REC_Q < floor
+            if low and not self.low_last:
+                self.low_t = self.T
+            self.low_last = low
+            self.REC_LOW = low
+            if low and self.T - self.low_t >= self.REC_LOW_S:
+                self.MODE, self.Q_REQ = M_FALLBACK, self.Q_LEVEL
+            else:
+                self.MODE, self.Q_REQ = M_PREDICTIVE, max(self.REC_Q, floor) if low else self.REC_Q
+                self.FORECAST_CAPACITY = self.REC_INFEASIBLE
         else:
             self.MODE = M_FALLBACK if self.USE_OPT else M_LEVEL_CONTROL
             self.Q_REQ = self.Q_LEVEL
             self.OPTIMIZER_STALE = self.USE_OPT
+            self.low_last = False
 
 
 class HighLevelInterlock:
@@ -472,11 +500,12 @@ class TSF_WaterControl:
         inf.T, inf.H, inf.QPUMP, inf.LEVEL_OK, inf.QIN_MODEL = self.T, h, self.QPUMP, sel.LEVEL_OK, safe.QIN_MODEL
         inf.run()
         wd = self.wd
-        wd.T, wd.REC_T, wd.REC_VALID = self.T, self.REC_T, self.REC_VALID
+        wd.T, wd.REC_T, wd.REC_VALID, wd.REC_Q = self.T, self.REC_T, self.REC_VALID, self.REC_Q
         wd.run()
         ms = self.mode
         ms.LEVEL_OK, ms.FRESH, ms.REC_Q, ms.REC_INFEASIBLE, ms.Q_LEVEL = (sel.LEVEL_OK, wd.FRESH, self.REC_Q,
                                                                          self.REC_INFEASIBLE, lc.Q)
+        ms.DEMAND, ms.CAP, ms.T = self.DEMAND, self.CAP, self.T
         ms.run()
         hhi = self.hhi
         hhi.H, hhi.CAP, hhi.Q_IN = h, self.CAP, ms.Q_REQ
@@ -509,7 +538,7 @@ class TSF_WaterControl:
 
         flags = [sel.DISAGREE, sel.L1_FAULT, sel.L2_FAULT, safe.LEVEL_LOST, pz.PP_LOST, ms.FORECAST_CAPACITY,
                  ms.OPTIMIZER_STALE, hhi.HH, g.A_PENDING, g.A_REJECTED, cpg.CP_FULL, ddg.LIMITING, pz.AMBER,
-                 pz.RED, pil.DRY_RUN]
+                 pz.RED, pil.DRY_RUN, wd.REC_BAD, ms.REC_LOW]
         word = 0
         for i, f in enumerate(flags):
             if f:

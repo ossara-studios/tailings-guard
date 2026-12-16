@@ -48,6 +48,7 @@ Only the predictive strategy survives the 200 mm design storm.
 - `S12_two_pumps_trip`: two pumps trip on day 6.2; one pump left
 - `S13_valve_closed`: discharge valve shut for 3 h during the storm: overpressure trip
 - `S14_earthquake`: 0.15 g earthquake on day 8 with the pond high
+- `S15_optimizer_bad_output`: optimizer keeps running but outputs 0 from day 5
 - `A1_atacama_2015`: real March 2015 Atacama storm at Tierra Amarilla (105 mm in 48 h, ERA5 via Open-Meteo)
 - `A2_atacama_2015_design`: the 2015 storm's real timing and shape, scaled to the 200 mm design storm
 
@@ -93,10 +94,13 @@ Only the predictive strategy survives the 200 mm design storm.
 | S12_two_pumps_trip | predictive | 7.95 | 0.0 | 59.5 | 163.8 | 130.4 | 3.92 | 17 | 0.0 | 0.0 | 0 | 421.9 | 1 | 0 |
 | S13_valve_closed | fixed_rules | 8.32 | 63.1 | 58.9 | 170.8 | 137.3 | None | None | None | 41.3 | 12344 | 529.6 | 0 | 6 |
 | S13_valve_closed | reactive | 8.32 | 62.9 | 54.2 | 170.8 | 146.2 | 6.25 | 22 | 0.0 | 0.0 | 11582 | 506.5 | 0 | 5 |
-| S13_valve_closed | predictive | 7.94 | 0.0 | 59.8 | 163.6 | 22.2 | 3.92 | 19 | 0.0 | 0.0 | 1357 | 552.6 | 1 | 4 |
+| S13_valve_closed | predictive | 7.93 | 0.0 | 59.9 | 163.5 | 21.8 | 3.92 | 20 | 0.0 | 0.0 | 253 | 551.7 | 1 | 4 |
 | S14_earthquake | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.9 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
 | S14_earthquake | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.7 | 6.25 | 26 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
 | S14_earthquake | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 62.9 | 3.92 | 26 | 0.0 | 0.0 | 0 | 558.1 | 1 | 0 |
+| S15_optimizer_bad_output | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
+| S15_optimizer_bad_output | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S15_optimizer_bad_output | predictive | 8.08 | 16.4 | 57.7 | 166.2 | 85.6 | 3.92 | 23 | 0.0 | 0.0 | 0 | 535.6 | 1 | 0 |
 | A1_atacama_2015 | fixed_rules | 7.29 | 0.0 | 81.4 | 131.5 | 0.0 | None | None | None | 104.6 | 525 | 454.9 | 0 | 0 |
 | A1_atacama_2015 | reactive | 7.2 | 0.0 | 77.4 | 128.9 | 0.0 | 6.66 | 11 | 0.0 | 0.0 | 3031 | 421.3 | 0 | 0 |
 | A1_atacama_2015 | predictive | 6.8 | 0.0 | 84.5 | 0.0 | 0.0 | 4.7 | 9 | 0.0 | 0.0 | 0 | 562.5 | 1 | 0 |

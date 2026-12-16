@@ -132,6 +132,9 @@ class P:
     lc_tau_s: float = 1800.0     # level-control filter time constant
     lc_gain: float = 0.5         # m3/s per m of level error
     watchdog_s: float = 7200.0   # optimizer recommendation older than this = stale
+    rec_qmax: float = 4.8        # m3/s: above installed outflow (3 pumps + decant at the crest, 4.73) = invalid
+    rec_floor_tol: float = 0.05  # m3/s: a recommendation this far below min(level control, plant demand) is raised
+    rec_low_s: float = 3600.0    # s: a recommendation under the floor this long = optimizer broken, FALLBACK
     approve_hold_s: float = 21600.0  # approval expiry / re-ask after rejection
     dd_margin: float = 0.85      # drawdown ceiling uses this fraction of the limit
     dd_engage: float = 0.25      # ceiling applies once the pond falls faster than this fraction of the limit

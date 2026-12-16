@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ossara TSF demo: one entry point for everything. Works the same on Windows, macOS and Linux.
 
-  python run_demo.py                  all 14 scenarios x 3 strategies, figures and summary  (~45 s)
+  python run_demo.py                  all 17 storm scenarios x 3 strategies, figures and summary  (~2 min)
   python run_demo.py S2_extreme_storm only the named scenario(s)
   python run_demo.py --selftest       checks: water balance, interlocks, fault handling, determinism
   python run_demo.py --sensitivity    effect of the normal operating level (5.5 / 6.0 / 6.5 m)
@@ -15,6 +15,7 @@
   python run_demo.py --weather FILE   replay an hourly weather record (CSV) instead of the design storm
   python run_demo.py --life           life stages: manual routine vs agent, routine seasons + slips (~1 min)
   python run_demo.py --hmi-mockups    draw the HMI mock-ups in eae/hmi/ from reference runs
+  python run_demo.py --capacity-seeds the optimizer's storm capacity over 20 forecast seeds (~3 min)
   python run_demo.py --incidents      Brumadinho, Sino-Metals and Chinchorro replayed; damages prevented (~40 s)
 """
 import argparse
@@ -283,10 +284,49 @@ def cmd_selftest():
         good &= pack.WORD == sum(1 << i for i, x in enumerate(flags) if x)
         good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
     check("AlarmPack.st packs the alarm word and display mode like the reference", good)
+    ok &= selftest_rec(check)
     ok &= selftest_life(check, balances)
     ok &= selftest_incidents(check, balances)
     print("ALL PASS" if ok else "SOME CHECKS FAILED")
     return ok
+
+
+def _rec_inject(job):
+    from tsf.scenarios import run_full
+    from tsf import st_runtime
+    scn, q = job
+    r, rows, _, site = run_full(scn, "predictive", overrides=dict(opt_bad=(0.0, q)))
+    r_st, rows_st, _, _ = run_full(scn, "predictive", overrides=dict(opt_bad=(0.0, q)), fb_factory=st_runtime.factory)
+    from tsf.plant import LOG_HEADER
+    alm = len(LOG_HEADER) + 2
+    first = next((i for i, x in enumerate(rows) if "REC_INVALID" in x[alm] or "REC_LOW" in x[alm]), None)
+    return r, rows == rows_st, first
+
+
+def selftest_rec(check):
+    """A broken optimizer is never worse than no optimizer: NaN, negative, zero, too low, above capacity and
+    infinite recommendations, in Python and in Structured Text."""
+    from concurrent.futures import ProcessPoolExecutor
+    from tsf.scenarios import run_full
+    print("Optimizer output checks")
+    bad = (float("nan"), -1.0, 0.0, 0.3, 5.0, float("inf"))
+    jobs = [(scn, q) for scn in ("S2_extreme_storm", "A2_atacama_2015_design") for q in bad]
+    with ProcessPoolExecutor() as ex:
+        res = dict(zip(jobs, ex.map(_rec_inject, jobs)))
+    for scn in ("S2_extreme_storm", "A2_atacama_2015_design"):
+        ref = run_full(scn, "reactive")[0]
+        for q in bad:
+            r, same, first = res[(scn, q)]
+            check(f"optimizer outputs {q}: never worse than EAE alone, alarm on the first scan, ST identical ({scn})",
+                  r["hours_above_limit"] <= ref["hours_above_limit"] and r["peak_level_m"] <= ref["peak_level_m"]
+                  and first is not None and first <= 1 and same,
+                  f"{r['hours_above_limit']} h above the limit (EAE alone {ref['hours_above_limit']} h)")
+    r = run_full("S15_optimizer_bad_output", "predictive")[0]
+    r8 = run_full("S8_optimizer_outage", "predictive")[0]
+    check("optimizer outputs 0 from day 5 (S15): no worse than the optimizer crashing (S8)",
+          r["hours_above_limit"] <= r8["hours_above_limit"] + 2.0,
+          f"S15 {r['hours_above_limit']} h, S8 {r8['hours_above_limit']} h above the limit")
+    return True
 
 
 def selftest_life(check, balances):
@@ -548,6 +588,7 @@ def main():
                     help="compare: reference operator response time (0 = EAE with APPROVE wired TRUE)")
     ap.add_argument("--port-kit", action="store_true", help="regenerate the EAE port kit files in eae/")
     ap.add_argument("--life", action="store_true", help="life stages: manual routine vs agent")
+    ap.add_argument("--capacity-seeds", action="store_true", help="storm capacity over 20 forecast seeds")
     ap.add_argument("--incidents", action="store_true", help="three real failures replayed; damages prevented")
     ap.add_argument("--hmi-mockups", action="store_true", help="draw the HMI mock-ups in eae/hmi/ from reference runs")
     ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
@@ -579,6 +620,14 @@ def main():
         sys.exit(0 if cmd_st_check() else 1)
     if a.life:
         sys.exit(0 if cmd_life() else 1)
+    if a.capacity_seeds:
+        need("numpy")
+        from tsf import analysis
+        r = analysis.capacity_seeds(20)
+        (RESULTS / "storm_capacity_seeds.json").write_text(json.dumps(r, indent=1))
+        print(f"Optimizer storm capacity over {r['seeds']} forecast seeds: median {r['median']} mm, "
+              f"P10 {r['p10']} mm, range {r['min']}-{r['max']} mm (results/storm_capacity_seeds.json)")
+        return
     if a.incidents:
         sys.exit(0 if cmd_incidents() else 1)
     if a.hmi_mockups:

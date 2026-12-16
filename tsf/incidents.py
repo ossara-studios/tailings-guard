@@ -58,6 +58,13 @@ STORY = {
                "lower the pond). Today's routine reads the piezometers monthly and the emergency readings are not "
                "passed on.",
         trigger="wall pore pressure at the red (emergency) level with no one told",
+        reading="**Reading it.** The robust result is that the agent **reports** the pressure rise, within days, "
+                "and today's routine never does. Whether the wall reaches red depends on how fast the pressure "
+                "rises (table below): at 0.2 kPa/day the agent also reaches red, but has reported the rise days "
+                "before. Part of the agent's margin is its lower care & maintenance level (5.0 m against the "
+                "routine's 5.5 m), visible from day 1 in the graph. The agent costs more people-time here, because "
+                "today's routine in this replay skips its tasks (as the real site did) and the agent sends people "
+                "to look.",
         limits="The panel found the trigger was creep plus loss of suction in the unsaturated zone, in brittle "
                "tailings; our pore-pressure model is a stand-in and the agent cannot change the dam's material. "
                "The claim is only that the warning would have reached people, with the pond held lower."),
@@ -73,6 +80,12 @@ STORY = {
                "no sump checks, data reviews or walk-overs (no records), so only the monthly engineer inspection "
                "can see it.",
         trigger="internal erosion running for more than 3 days before anyone knows",
+        reading="**Reading it.** The most robust of the three: at every erosion rate tried the agent finds the "
+                "erosion within 1.5 days, against 6.8 days (the monthly inspection, the only check left). In both "
+                "runs most of the water escapes **after** the erosion is found: repair stops the cloudy water, but "
+                "the extra seepage keeps overflowing the sump. Our facility releases about twice the real "
+                "~50,000 m³, so use the percentage and the detection time, not the absolute volume. The agent "
+                "costs more people-time here, for the same reason as at Brumadinho.",
         limits="We model the erosion as growing seepage to the toe sump and its overflow, not as a wall breach; "
                "the acid chemistry is not modelled. Release volumes are pond water, not tailings."),
     "C1_chinchorro_2024": dict(
@@ -85,6 +98,11 @@ STORY = {
                "it was actually issued 1-3 days ahead (Open-Meteo Previous Model Runs), not the true coming rain. "
                "A second agent run gets no forecast at all.",
         trigger="the dam overtops",
+        reading="**Reading it.** The gain comes mostly from EAE's continuous level control: the agent with **no** "
+                "forecast also avoids overtopping (peak 8.51 m), and the issued forecast adds 0.23 m of margin. "
+                "\"No release\" holds at the chosen catchment. With an 11 % larger one (31 km²) both overtop and the "
+                "agent releases 84 % less; at 40 km² both fail badly (table below). Pumps cannot move water beyond "
+                "their capacity, which is why the design basis still matters.",
         limits="Our dam is given 1 m less freeboard and a catchment chosen so today's routine just overtops, as the "
                "real dam did; the real geometry is not published. Overtopping volumes are water, not tailings."),
 }
@@ -112,6 +130,58 @@ def _one(job):
     first_over = next((rows[i][_IX["day"]] for i in range(1, len(rel)) if plant.spill > 0 and rel[i] > rel[i - 1]
                        and rows[i][_IX["level_m"]] >= plant.p.crest - 1e-6), None)
     return r, keep, found, dict(first_red_day=first_red, first_overtop_day=first_over)
+
+
+# how sensitive is each conclusion to the one setting chosen to reproduce the real trigger?
+SENS = {
+    "C1_chinchorro_2024": dict(name="catchment", unit="km²", key="catch", values=(24, 28, 31, 34, 40), scale=1e6,
+                               runs=(MANUAL, AGENT, AGENT_NOFC)),
+    "B1_brumadinho_2018": dict(name="pressure rise", unit="kPa/day", fault="pp_creep_kpa_d", values=(0.08, 0.12, 0.2),
+                               runs=(MANUAL, AGENT)),
+    "Z1_sino_metals_2025": dict(name="erosion growth", unit="per day", fault="piping_per_day", values=(0.3, 0.5, 1.0),
+                                runs=(MANUAL, AGENT)),
+}
+
+
+def _sens_one(job):
+    k, st, v = job
+    s = SENS[k]
+    ov = dict(faults={s["fault"]: v}) if "fault" in s else {s["key"]: v * s["scale"]}
+    if st == AGENT_NOFC:
+        ov["fc_mode"] = "missed"
+    r, rows, plant, site = run_full(k, "predictive" if st == AGENT_NOFC else st, overrides=ov)
+    return r
+
+
+def sensitivity(workers=None):
+    jobs = [(k, st, v) for k, s in SENS.items() for v in s["values"] for st in s["runs"]]
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        out = list(ex.map(_sens_one, jobs))
+    res = {}
+    for (k, st, v), r in zip(jobs, out):
+        res.setdefault(k, {}).setdefault(v, {})[st] = r
+    return res
+
+
+def _sens_md(k, sens):
+    s = SENS[k]
+    L = [f"**How sensitive is this?** The {s['name']} was chosen to reproduce what happened. The same runs at "
+         "other values:", ""]
+    if k == "C1_chinchorro_2024":
+        L += ["| Catchment | Today: peak, released | Agent: peak, released | Agent, no forecast: peak, released |",
+              "|---|---|---|---|"]
+        f = lambda r: f"{r['peak_level_m']:.2f} m, {r['untreated_release_m3']:,} m³"
+    elif k == "B1_brumadinho_2018":
+        L += ["| Pressure rise | Today: hours at red; rise known after | Agent: hours at red; rise known after |",
+              "|---|---|---|"]
+        f = lambda r: f"{r['hours_pp_above_red']:.0f} h; {_d(r['detection_delay_h'].get('pp_creep'))}"
+    else:
+        L += ["| Erosion growth | Today: found after; released | Agent: found after; released |", "|---|---|---|"]
+        f = lambda r: f"{_d(r['detection_delay_h'].get('piping'))}; {r['untreated_release_m3']:,} m³"
+    for v in s["values"]:
+        mark = " (chosen)" if v == (28 if k.startswith("C1") else 0.12 if k.startswith("B1") else 0.5) else ""
+        L.append(f"| {v:g} {s['unit']}{mark} | " + " | ".join(f(sens[k][v][st]) for st in s["runs"]) + " |")
+    return L + [""]
 
 
 def run_all(workers=None):
@@ -272,6 +342,7 @@ def _rows(res, k):
         row("First overtopping", lambda v: date(k, v["ev"]["first_overtop_day"]))
         row("Hours above the 8 m level limit", lambda v: f"{v['r']['hours_above_limit']:.0f}")
         row("Pumping energy (MWh)", lambda v: f"{v['r']['energy_MWh']:.0f}")
+    row("People's hours per week", lambda v: f"{v['r']['workload_h_per_week']:.1f}")
     row("Untreated water released (m3)", lambda v: f"{v['r']['untreated_release_m3']:,}")
     row("Clean-up cost of that release, low to high", lambda v: damages.range_str(v["r"]["untreated_release_m3"]))
     return L
@@ -296,7 +367,7 @@ def summary(res, life=None):
     return out
 
 
-def doc_md(res, summ):
+def doc_md(res, summ, sens):
     fc = issued_check()
     L = ["# Three real failures, replayed", "",
          "Generated by `python run_demo.py --incidents` (`tsf/incidents.py`). Model results on **our generic "
@@ -326,7 +397,9 @@ def doc_md(res, summ):
         ls = summ["life_slips"]
         L.append(f"| The 12 routine slips ([catalogue](FAILURE_CATALOGUE.md)), together | | "
                  f"{damages.range_str(ls['avoided_m3'])} ({ls['avoided_m3']:,} m3) | | - |")
-    L += ["", "![releases](../results/incidents/incidents_release.png)", ""]
+    L += ["", "**\"At stake\" is never added to the damages avoided.** It shows what the condition preceded in the "
+          "real event, not what the agent prevents. No total in this repository includes it.", "",
+          "![releases](../results/incidents/incidents_release.png)", ""]
     for k in KEYS:
         st = STORY[k]
         L += [f"## {NAME[k]}", f'<a id="{k.lower()}"></a>', "",
@@ -340,8 +413,9 @@ def doc_md(res, summ):
             L += [f"**The forecast it got.** Rain on 13 June as forecast 3 days ahead: {fc['d3']} mm; 2 days ahead: "
                   f"{fc['d2']} mm; 1 day ahead: {fc['d1']} mm. What fell (ERA5): {fc['fell']} mm. The forecast "
                   "also showed rain on 8 June that mostly did not come.", ""]
-        L += _rows(res, k) + ["", f"![{k}](../results/incidents/{k}.png)", "",
-                              f"**What it does not show.** {st['limits']}", "", "**At stake** (the real incident):"]
+        L += _rows(res, k) + ["", st["reading"], ""] + _sens_md(k, sens) + [
+            f"![{k}](../results/incidents/{k}.png)", "",
+            f"**What it does not show.** {st['limits']}", "", "**At stake** (the real incident):"]
         L += [f"- {i}" for i in damages.AT_STAKE[k]["items"]]
         L += ["", "Sources: " + ", ".join(f"[{i + 1}]({u})" for i, u in enumerate(damages.AT_STAKE[k]["src"])), ""]
     L += ["## Weather data", "", "Open-Meteo.com historical weather API (ERA5 / ERA5-Land, Copernicus Climate Change "
@@ -357,11 +431,16 @@ def build(workers=None):
     if lp.exists():
         life = {k: v for k, v in json.loads(lp.read_text()).items() if k[:2] in ("OP", "CM", "CL", "PC")}
     summ = summary(res, life)
+    sens = sensitivity(workers)
     figs = [incident_figure(res, k) for k in KEYS] + [release_figure(res)]
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps(dict(
         runs={k: {st: v["r"] for st, v in d.items()} for k, d in res.items()},
-        damages=summ, issued_forecast_13jun=issued_check()), indent=1, default=str))
+        damages=summ, issued_forecast_13jun=issued_check(),
+        sensitivity={k: {str(v): {st: dict(release_m3=r["untreated_release_m3"], peak_m=r["peak_level_m"],
+                                          hours_red=r["hours_pp_above_red"], found_h=r["detection_delay_h"])
+                                  for st, r in d.items()} for v, d in sv.items()} for k, sv in sens.items()}),
+        indent=1, default=str))
     DOCS.mkdir(exist_ok=True)
-    (DOCS / "INCIDENTS.md").write_text(doc_md(res, summ), encoding="utf-8")
+    (DOCS / "INCIDENTS.md").write_text(doc_md(res, summ, sens), encoding="utf-8")
     return res, summ, figs

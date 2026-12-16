@@ -35,5 +35,3 @@ Unattended piping is how a closed dam fails years later, with the company still 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
 **Standard:** GISTM Req. 7.2 (monitor potential failure modes), 7.4; ICOLD Bulletin 121 (internal erosion).
-
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

@@ -98,6 +98,9 @@ INFLOW_TAU_S,14400.0,4 h low-pass on the inflow estimate,control design
 LC_TAU_S,1800.0,level-control filter time constant,control design
 LC_GAIN,0.5,m3/s per m of level error,control design
 WATCHDOG_S,7200.0,optimizer recommendation older than this = stale,control design
+REC_QMAX,4.8,"m3/s: above installed outflow (3 pumps + decant at the crest, 4.73) = invalid",control design
+REC_FLOOR_TOL,0.05,"m3/s: a recommendation this far below min(level control, plant demand) is raised",control design
+REC_LOW_S,3600.0,"s: a recommendation under the floor this long = optimizer broken, FALLBACK",control design
 APPROVE_HOLD_S,21600.0,approval expiry / re-ask after rejection,control design
 DD_MARGIN,0.85,drawdown ceiling uses this fraction of the limit,engineer of record
 DD_ENGAGE,0.25,ceiling applies once the pond falls faster than this fraction of the limit,engineer of record

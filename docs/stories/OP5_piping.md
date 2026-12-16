@@ -36,4 +36,4 @@ Once a slip is found, the engineer may order the pond lowered for the rest of th
 
 **Standard:** GISTM Req. 7.2 (monitor potential failure modes), 7.4 (TARPs); ICOLD Bulletin 121 (internal erosion).
 
-*Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*
+**A real case:** internal erosion through the wall at Sino-Metals (Zambia, 2025). See its replay in [`docs/INCIDENTS.md`](../INCIDENTS.md).

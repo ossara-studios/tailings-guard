@@ -61,7 +61,7 @@ answers "do I need to do anything?".
 | Level target / outflow set-point / mode | `LifecycleManager.H_SP`, `TSF_WaterControl.Q_SP`, `.DISPLAY_MODE` |
 | Seepage ratio / turbidity / beach | `SeepageMonitor.RATIO`, `Out.Turb`, `DepositionControl.BEACH_EST` |
 | "Head reduced" banner | `LifecycleManager.REDUCED` (the engineer clears it with `CLEAR`) |
-| Latest events | `EventLog.E_T[0..3]`, `E_CODE[0..3]`, `COUNT` (names: `AlarmPack.st` bits 0–14, `AlarmPack2.st` bits 32+) |
+| Latest events | `EventLog.E_T[0..3]`, `E_CODE[0..3]`, `COUNT` (names: `AlarmPack.st` bits 0–16, `AlarmPack2.st` bits 32+) |
 
 The whole tile row is also sent to the model as `Model.In.StatusWord` (2 bits per tile), so a remote site or a
 report can read it without EAE.
@@ -162,7 +162,7 @@ site visit.
 | Rows: time, event | `EventLog.E_T[k]`, `E_CODE[k]` (newest first; 5 on the controller, keep a longer list in the HMI's own alarm history) |
 | Event count | `EventLog.COUNT` |
 
-Codes 0–14 are bits of `TSF_WaterControl.ALARMS` (bit order in `AlarmPack.st`). Codes 32 and up are bits of
+Codes 0–16 are bits of `TSF_WaterControl.ALARMS` (bit order in `AlarmPack.st`). Codes 32 and up are bits of
 `AlarmPack2.WORD`, at code − 32 (bit order in `AlarmPack2.st`). Each event is a rising edge, and every alarm with
 a threshold has a reset band, so a noisy reading does not flood the log.
 

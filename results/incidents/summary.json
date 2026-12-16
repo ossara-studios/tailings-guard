@@ -515,5 +515,227 @@
   "d1": 58.6,
   "d2": 82.2,
   "d3": 46.3
+ },
+ "sensitivity": {
+  "C1_chinchorro_2024": {
+   "24": {
+    "fixed_rules": {
+     "release_m3": 81,
+     "peak_m": 8.69,
+     "hours_red": 86.3,
+     "found_h": {}
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 8.12,
+     "hours_red": 60.1,
+     "found_h": {}
+    },
+    "predictive_nofc": {
+     "release_m3": 0,
+     "peak_m": 8.54,
+     "hours_red": 81.7,
+     "found_h": {}
+    }
+   },
+   "28": {
+    "fixed_rules": {
+     "release_m3": 69898,
+     "peak_m": 9.0,
+     "hours_red": 91.6,
+     "found_h": {}
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 8.28,
+     "hours_red": 61.6,
+     "found_h": {}
+    },
+    "predictive_nofc": {
+     "release_m3": 0,
+     "peak_m": 8.51,
+     "hours_red": 72.9,
+     "found_h": {}
+    }
+   },
+   "31": {
+    "fixed_rules": {
+     "release_m3": 295130,
+     "peak_m": 9.0,
+     "hours_red": 94.4,
+     "found_h": {}
+    },
+    "predictive": {
+     "release_m3": 46363,
+     "peak_m": 8.57,
+     "hours_red": 68.2,
+     "found_h": {}
+    },
+    "predictive_nofc": {
+     "release_m3": 44715,
+     "peak_m": 8.58,
+     "hours_red": 70.4,
+     "found_h": {}
+    }
+   },
+   "34": {
+    "fixed_rules": {
+     "release_m3": 521150,
+     "peak_m": 9.0,
+     "hours_red": 96.5,
+     "found_h": {}
+    },
+    "predictive": {
+     "release_m3": 258289,
+     "peak_m": 8.85,
+     "hours_red": 74.4,
+     "found_h": {}
+    },
+    "predictive_nofc": {
+     "release_m3": 259992,
+     "peak_m": 8.87,
+     "hours_red": 76.5,
+     "found_h": {}
+    }
+   },
+   "40": {
+    "fixed_rules": {
+     "release_m3": 972159,
+     "peak_m": 9.0,
+     "hours_red": 99.9,
+     "found_h": {}
+    },
+    "predictive": {
+     "release_m3": 648851,
+     "peak_m": 9.0,
+     "hours_red": 80.4,
+     "found_h": {}
+    },
+    "predictive_nofc": {
+     "release_m3": 648964,
+     "peak_m": 9.0,
+     "hours_red": 82.2,
+     "found_h": {}
+    }
+   }
+  },
+  "B1_brumadinho_2018": {
+   "0.08": {
+    "fixed_rules": {
+     "release_m3": 0,
+     "peak_m": 5.92,
+     "hours_red": 0.0,
+     "found_h": {
+      "decant_block": 126.0,
+      "pp_creep": null
+     }
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 5.5,
+     "hours_red": 0.0,
+     "found_h": {
+      "decant_block": 0.5,
+      "pp_creep": 652.5
+     }
+    }
+   },
+   "0.12": {
+    "fixed_rules": {
+     "release_m3": 0,
+     "peak_m": 5.92,
+     "hours_red": 179.3,
+     "found_h": {
+      "decant_block": 126.0,
+      "pp_creep": null
+     }
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 5.5,
+     "hours_red": 0.0,
+     "found_h": {
+      "decant_block": 0.5,
+      "pp_creep": 165.9
+     }
+    }
+   },
+   "0.2": {
+    "fixed_rules": {
+     "release_m3": 0,
+     "peak_m": 5.92,
+     "hours_red": 629.8,
+     "found_h": {
+      "decant_block": 126.0,
+      "pp_creep": null
+     }
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 5.5,
+     "hours_red": 77.7,
+     "found_h": {
+      "decant_block": 0.5,
+      "pp_creep": 131.9
+     }
+    }
+   }
+  },
+  "Z1_sino_metals_2025": {
+   "0.3": {
+    "fixed_rules": {
+     "release_m3": 77454,
+     "peak_m": 6.9,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 163.3
+     }
+    },
+    "predictive": {
+     "release_m3": 0,
+     "peak_m": 6.98,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 30.8
+     }
+    }
+   },
+   "0.5": {
+    "fixed_rules": {
+     "release_m3": 108828,
+     "peak_m": 6.86,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 163.3
+     }
+    },
+    "predictive": {
+     "release_m3": 9344,
+     "peak_m": 6.97,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 21.8
+     }
+    }
+   },
+   "1.0": {
+    "fixed_rules": {
+     "release_m3": 123014,
+     "peak_m": 6.84,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 163.3
+     }
+    },
+    "predictive": {
+     "release_m3": 77623,
+     "peak_m": 6.91,
+     "hours_red": 0.0,
+     "found_h": {
+      "piping": 14.1
+     }
+    }
+   }
+  }
  }
 }
