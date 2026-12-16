@@ -40,7 +40,7 @@ STORY = {
               "within 15 minutes and asks the crew to clear it.",
         matters="The beach at the wall is the dam's first defence (it keeps the pond away from the wall). Hours "
                 "of deposition in the wrong place add up over a season.",
-        ref="GISTM Req. 10.1 (OMS: deposition plan); ICOLD Bulletin 121 (beach width as a safety criterion)"),
+        ref="GISTM Req. 6.4 (OMS Manual: critical controls), 6.1 (operate to the design intent); ICOLD Bulletin 121 (beach width as a safety criterion)"),
     "OP2_spigots_not_rotated": dict(
         signal="beach_m", signal_lbl="beach length (m)",
         slip="The weekly spigot rotation is skipped for three weeks: the crew is busy with a plant shutdown.",
@@ -48,7 +48,7 @@ STORY = {
         agent="DepositionControl alternates wall and back spigots every 12 h to hold the beach target from the daily "
               "beach survey; nothing to forget.",
         matters="A short beach brings the pond to the wall, where seepage and pore pressure rise.",
-        ref="GISTM Req. 10.1; MAC OMS Guide (routine operation tasks)"),
+        ref="GISTM Req. 6.4 (OMS Manual); MAC OMS Guide (routine operation tasks)"),
     "OP3_sump_pump_fault": dict(
         signal="sump_frac", signal_lbl="toe sump level (fraction)",
         slip="The duty seepage sump pump fails at 21:00, after the evening check.",
@@ -57,7 +57,7 @@ STORY = {
         agent="SeepageControl sees the pump commanded but not running, flags SUMP_PUMP_FAULT and starts the lag "
               "pump on the next scan.",
         matters="Sump overflow is untreated mine water leaving site: a reportable release.",
-        ref="GISTM Req. 10.4 (water management); site discharge licence"),
+        ref="GISTM Req. 6.1 (operate to the design intent), 7.4 (act on deviations through TARPs); site discharge licence"),
     "OP4_pressure_creep": dict(
         signal="ru", signal_lbl="wall pore-pressure ratio",
         slip="A toe drain slowly clogs. Wall pore pressure creeps up 0.25 kPa/day, well inside normal scatter on "
@@ -78,7 +78,7 @@ STORY = {
               "PIPING_WARNING. The agent takes 0.5 m of head off the dam and calls an inspection.",
         matters="Piping can take a dam from cloudy seepage to breach in days. Every hour of warning is time to "
                 "lower the pond and mobilise.",
-        ref="GISTM Req. 7.4, 10.4; ICOLD Bulletin 121 (internal erosion)"),
+        ref="GISTM Req. 7.2 (monitor potential failure modes), 7.4 (TARPs); ICOLD Bulletin 121 (internal erosion)"),
     "CM1_crew_away": dict(
         signal="sump_frac", signal_lbl="toe sump level (fraction)",
         slip="Care & maintenance: the crew is away for 12 days. The sump pump fails on day 31 and a 70 mm storm "
@@ -88,7 +88,7 @@ STORY = {
               "the alarm and a repair is booked.",
         matters="Sites in care & maintenance are where routines thin out most, and where releases go unnoticed "
                 "longest.",
-        ref="GISTM Req. 10.1 (OMS through all phases); MAC OMS Guide (temporary closure)"),
+        ref="GISTM Req. 6.1 and 7.1 (operate and monitor at all phases), 6.4 (OMS Manual); MAC OMS Guide (temporary closure)"),
     "CM2_decant_blocked": dict(
         signal="q_decant", signal_lbl="decant flow (m³/s)",
         slip="Debris blocks 70 % of the decant inlet half-way between weekly visits.",
@@ -98,7 +98,7 @@ STORY = {
               "minutes, flags DECANT_BLOCKED and moves the outflow to the pumps.",
         matters="A blocked decant quietly stops the pond going down; the storm allowance is eaten before anyone "
                 "looks.",
-        ref="GISTM Req. 10.4; ICOLD Bulletin 121 (decant structures)"),
+        ref="GISTM Req. 6.4 (OMS Manual: maintenance), 7.4 (TARPs); ICOLD Bulletin 121 (decant structures)"),
     "CL1_closure_pushed": dict(
         signal="cp_volume_m3", signal_lbl="contingency pond (m³)",
         slip="The closure schedule is pushed to 0.25 m/day to meet a date; the slope limit for the wet beach "
@@ -109,7 +109,7 @@ STORY = {
               "above the closure curve, in the open, for the engineer to accept or re-plan.",
         matters="Rapid drawdown is a known trigger of slope failure. Closure is when budgets and schedules press "
                 "hardest.",
-        ref="GISTM Req. 9.6 (closure); ICOLD Bulletin 121 (rapid drawdown)"),
+        ref="GISTM Req. 6.1 (close to the design intent), 6.5 (change management: a schedule change is reviewed); ICOLD Bulletin 121 (rapid drawdown)"),
     "CL2_storm_permit": dict(
         signal="cp_volume_m3", signal_lbl="contingency pond (m³)",
         slip="A 120 mm storm during closure dewatering, with the treatment plant limited by a 30 000 m³/day "
@@ -121,7 +121,7 @@ STORY = {
               "slope limit until it is back under MOL, adjusting every 5 minutes.",
         matters="Both stay inside the permit here; the difference is how long the storm allowance is used up "
                 "and how hard the wet slopes are drawn down. Closure is when that margin is thinnest.",
-        ref="GISTM Req. 10.4; site discharge licence"),
+        ref="GISTM Req. 6.1 (operate to the design intent, including closure); site discharge licence"),
     "PC1_pressure_trend": dict(
         signal="ru", signal_lbl="wall pore-pressure ratio",
         slip="Years after closure, a drain clogs. No one is on site; the next visit is quarterly.",
@@ -129,7 +129,7 @@ STORY = {
         agent="TrendMonitor flags the rise within days and asks for a remote review, then a site visit.",
         matters="Post-closure is decades of nobody watching. A quarter is a long time for a dam under rising "
                 "pressure.",
-        ref="GISTM Req. 9.6, 15.1 (post-closure surveillance)"),
+        ref="GISTM Req. 7.1 and 7.3 (monitoring at all phases, including closure), 7.4 (analyse data at the EOR's frequency)"),
     "PC2_piping": dict(
         signal="turbidity_ntu", signal_lbl="seepage turbidity (NTU)",
         slip="Internal erosion starts after closure, with no one on site.",
@@ -137,7 +137,7 @@ STORY = {
         agent="SeepageMonitor raises PIPING_WARNING; the sump pumps keep the seepage contained and the engineer "
               "is called.",
         matters="Unattended piping is how a closed dam fails years later, with the company still liable.",
-        ref="GISTM Req. 15.1; ICOLD Bulletin 121 (internal erosion)"),
+        ref="GISTM Req. 7.2 (monitor potential failure modes), 7.4; ICOLD Bulletin 121 (internal erosion)"),
     "PC3_spillway_debris": dict(
         signal="q_spill", signal_lbl="spillway flow (m³/s)",
         slip="Debris blocks the spillway after the quarterly visit; a 90 mm storm arrives 10 days later.",
@@ -145,7 +145,7 @@ STORY = {
         agent="SpillwayMonitor sees the pond over the crest with far less spillway flow than the head should "
               "give and calls the crew. It can only see this once the pond reaches the crest, in the storm.",
         matters="The spillway is the only thing between a closed pond and overtopping.",
-        ref="GISTM Req. 9.6; ICOLD Bulletin 121 (spillways)"),
+        ref="GISTM Req. 6.1 and 7.1 (at all phases, including post-closure); ICOLD Bulletin 121 (spillways)"),
 }
 
 

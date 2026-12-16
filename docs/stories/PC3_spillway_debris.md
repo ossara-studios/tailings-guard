@@ -34,6 +34,6 @@ The spillway is the only thing between a closed pond and overtopping.
 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
-**Standard:** GISTM Req. 9.6; ICOLD Bulletin 121 (spillways).
+**Standard:** GISTM Req. 6.1 and 7.1 (at all phases, including post-closure); ICOLD Bulletin 121 (spillways).
 
 *Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

@@ -9,8 +9,8 @@ Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated 
 | Stage | Season | Workload h/week (manual / agent) | Hours above MOL | Slope-limit breach h | Avg water held Mm³ | Untreated release m³ |
 |---|---|---|---|---|---|---|
 | Operation | operation: a wet month (35, 60 and 30 mm events) | 25.1 / 14.2 | 145.8 / 24.9 | 71.7 / 0.0 | 2.909 / 2.761 | 0 / 0 |
-| Care & maintenance | care & maintenance: plant stopped, two rain events, crew visits weekly | 11.9 / 4.1 | 0.0 / 0.0 | 0.0 / 0.0 | 2.482 / 2.598 | 0 / 0 |
-| Closure | closure: dewatering to 3.5 m at 0.05 m/day, water treated within a 30 000 m3/day permit | 18.6 / 10.0 | 244.2 / 174.2 | 72.0 / 3.9 | 1.729 / 1.75 | 0 / 0 |
+| Care & maintenance | care & maintenance: plant stopped, two rain events, crew visits weekly | 11.9 / 3.2 | 0.0 / 0.0 | 0.0 / 0.0 | 2.482 / 2.372 | 0 / 0 |
+| Closure | closure: dewatering to 3.5 m at 0.05 m/day, water treated within a 30 000 m3/day permit | 18.6 / 10.0 | 244.2 / 165.8 | 72.0 / 3.9 | 1.729 / 1.742 | 0 / 0 |
 | Post-closure | post-closure: passive spillway, no staff on site, quarterly visit | 1.4 / 1.6 | 0.0 / 0.0 | 0.0 / 0.0 | 2.195 / 2.195 | 0 / 0 |
 
 ## Routine slips
@@ -22,10 +22,10 @@ Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated 
 | [OP3_sump_pump_fault](../../docs/stories/OP3_sump_pump_fault.md) | the duty seepage sump pump fails at 21:00 on day 4 | sump pump failed: 11.0 h / 0.1 h | 605 / 0 | 71.5 / 0.0 | 145.5 / 24.9 | 25.6 / 14.7 |
 | [OP4_pressure_creep](../../docs/stories/OP4_pressure_creep.md) | a toe drain clogs on day 2: pore pressure in the wall creeps up | clogged drain (pressure rising): 178.0 h / 101.9 h | 0 / 0 | 0.0 / 0.0 | 0.0 / 26.8 | 25.6 / 18.9 |
 | [OP5_piping](../../docs/stories/OP5_piping.md) | internal erosion starts on day 5.4: seepage and turbidity grow | internal erosion (piping): 46.4 h / 19.7 h | 768 / 0 | 0.0 / 0.0 | 0.0 / 24.9 | 25.6 / 15.6 |
-| [CM1_crew_away](../../docs/stories/CM1_crew_away.md) | crew away days 30-42; the sump pump fails on day 31, 70 mm storm on day 35 | sump pump failed: 264.0 h / 0.1 h | 26,255 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 11.1 / 3.1 |
-| [CM2_decant_blocked](../../docs/stories/CM2_decant_blocked.md) | debris blocks 70 % of the decant inlet on day 11.75, half-way between crew visits | decant blocked: 252.0 h / 0.5 h | 0 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 12.1 / 4.4 |
+| [CM1_crew_away](../../docs/stories/CM1_crew_away.md) | crew away days 30-42; the sump pump fails on day 31, 70 mm storm on day 35 | sump pump failed: 264.0 h / 0.1 h | 26,255 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 11.1 / 2.6 |
+| [CM2_decant_blocked](../../docs/stories/CM2_decant_blocked.md) | debris blocks 70 % of the decant inlet on day 11.75, half-way between crew visits | decant blocked: 252.0 h / 0.5 h | 0 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 12.1 / 3.4 |
 | [CL1_closure_pushed](../../docs/stories/CL1_closure_pushed.md) | dewatering schedule pushed to 0.25 m/day (limit 0.15 m/day for the wet slopes); the crew pumps to the schedule, the agent to the slope limit | – | 41,485 / 0 | 341.8 / 1.9 | 76.9 / 539.1 | 18.6 / 10.1 |
-| [CL2_storm_permit](../../docs/stories/CL2_storm_permit.md) | 120 mm storm during dewatering: contingency pond vs discharge permit | – | 0 / 0 | 85.6 / 25.4 | 462.5 / 361.1 | 18.6 / 10.2 |
+| [CL2_storm_permit](../../docs/stories/CL2_storm_permit.md) | 120 mm storm during dewatering: contingency pond vs discharge permit | – | 0 / 0 | 85.6 / 22.7 | 462.5 / 355.5 | 18.6 / 10.3 |
 | [PC1_pressure_trend](../../docs/stories/PC1_pressure_trend.md) | a drain clogs on day 10, years after closure: slow pore-pressure rise | clogged drain (pressure rising): 840.0 h / 105.9 h | 0 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 1.6 / 2.1 |
 | [PC2_piping](../../docs/stories/PC2_piping.md) | internal erosion starts on day 15 with no one on site | internal erosion (piping): 720.0 h / 31.1 h | 27,887 / 0 | 0.0 / 0.0 | 0.0 / 0.0 | 1.6 / 3.2 |
 | [PC3_spillway_debris](../../docs/stories/PC3_spillway_debris.md) | debris blocks 85 % of the spillway on day 50, after the quarterly visit; 90 mm storm on day 60 | spillway blocked: not found / 248.5 h | 0 / 0 | 0.0 / 0.0 | 18.6 / 18.6 | 1.4 / 1.7 |

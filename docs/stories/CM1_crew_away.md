@@ -29,11 +29,11 @@ Sites in care & maintenance are where routines thin out most, and where releases
 | Hours lowering faster than the slope limit | 0.0 | 0.0 | 0.0 / 0.0 |
 | Hours above MOL | 0.0 | 0.0 | 0.0 / 0.0 |
 | Hours with pore pressure above amber | 0.0 | 0.0 | 0.0 / 0.0 |
-| Hours with the beach short of target | 58.3 | 65.7 | 23.0 / 65.7 |
-| People's hours per week | 11.1 | 3.1 | 11.9 / 4.1 |
+| Hours with the beach short of target | 58.3 | 0.0 | 23.0 / 0.0 |
+| People's hours per week | 11.1 | 2.6 | 11.9 / 3.2 |
 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
-**Standard:** GISTM Req. 10.1 (OMS through all phases); MAC OMS Guide (temporary closure).
+**Standard:** GISTM Req. 6.1 and 7.1 (operate and monitor at all phases), 6.4 (OMS Manual); MAC OMS Guide (temporary closure).
 
 *Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

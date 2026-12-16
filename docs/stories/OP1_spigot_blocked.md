@@ -34,6 +34,6 @@ The beach at the wall is the dam's first defence (it keeps the pond away from th
 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
-**Standard:** GISTM Req. 10.1 (OMS: deposition plan); ICOLD Bulletin 121 (beach width as a safety criterion).
+**Standard:** GISTM Req. 6.4 (OMS Manual: critical controls), 6.1 (operate to the design intent); ICOLD Bulletin 121 (beach width as a safety criterion).
 
 *Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

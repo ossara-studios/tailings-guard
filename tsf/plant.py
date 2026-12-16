@@ -30,7 +30,7 @@ class Faults:
                  valve_closed_h=2.0, earthquake=None, pga_g=0.15, spigot_block=None, spigot_ids=(0,),
                  sump_pump_fail=None, sump_pump_ids=(0,), decant_block=None, decant_block_frac=0.7, piping=None,
                  piping_per_day=0.6, pp_creep=None, pp_creep_kpa_d=0.25, spillway_block=None,
-                 spillway_block_frac=0.85, repair_h=8.0):
+                 spillway_block_frac=0.85, repair_h=8.0, pp_offset_kpa=0.0):
         self.l1_stuck = l1_stuck              # level transmitter L1 freezes (value still looks valid)
         self.levels_lost = levels_lost        # both level transmitters drop out (bad quality)
         self.pump_trip, self.pump_trip_n = pump_trip, pump_trip_n   # running reclaim pump(s) trip and stay off
@@ -43,6 +43,7 @@ class Faults:
         self.pp_creep, self.pp_creep_kpa_d = pp_creep, pp_creep_kpa_d   # slow pore-pressure rise (blocked drain)
         self.spillway_block, self.spillway_block_frac = spillway_block, spillway_block_frac  # debris on the spillway
         self.repair_h = repair_h              # time a crew needs on site to clear a fault once dispatched
+        self.pp_offset_kpa = pp_offset_kpa    # wall starts with this much drain-blockage pressure (poor drainage)
 
 
 class Plant:
@@ -51,9 +52,9 @@ class Plant:
         self.t = 0.0
         self.h = p.h_op if h0 is None else h0
         self.V = self.V0 = p.vol(self.h)
-        self.pp = 9.81 * p.kp * self.h                     # wall piezometer zone (lagged)
-        self.pp_found = 9.81 * p.kp_found * self.h          # foundation piezometer zone (slow)
-        self.pp_creep = 0.0                                 # kPa of drain-blockage pressure build-up
+        self.pp_creep = self.f.pp_offset_kpa                # kPa of drain-blockage pressure build-up
+        self.pp = 9.81 * p.kp * self.h + self.pp_creep      # wall piezometer zone (lagged)
+        self.pp_found = 9.81 * p.kp_found * self.h + 0.5 * self.pp_creep   # foundation piezometer zone (slow)
         self.r_inf = 0.0                                    # rain infiltration store (mm)
         self.eq_excess = 0.0                                # earthquake excess pore pressure (kPa)
         self.pga = 0.0                                      # accelerometer reading for the last step
@@ -97,6 +98,7 @@ class Plant:
         self.seep_collected = self.sump_returned = self.sump_overflow = 0.0
         self.decanted = self.treated = self.over_permit = self.spillway_out = 0.0
         self.vol_sum = 0.0
+        self.release_log = []                               # cumulative untreated release per step (m3)
         self.min_free = 99.0
         self.max_ru = 0.0
 
@@ -331,6 +333,7 @@ class Plant:
         self.q_dec, self.q_seep, self.q_sump, self.q_treat, self.q_spill = q_dec, q_seep, q_sump, q_treat, q_spill
         self.h, self.q_act = h_new, q
         self.vol_sum += self.V * dt
+        self.release_log.append(self.cp_spill + self.sump_overflow + self.spill)
         free = p.crest - self.h
         self.min_free = min(self.min_free, free)
         ru = self.ru()

@@ -150,3 +150,44 @@ class SeasonWeather(Weather):
             sig = 0.3 + 0.4 * k / hours
             out.append(true if mode == "perfect" else true * math.exp(rnd.gauss(0, sig) - sig * sig / 2))
         return out
+
+
+class IncidentWeather(RecordWeather):
+    """A real record before a real failure, at one life stage (`phase`), for the incident setups
+    (tsf/incidents.py). Same plant water as `SeasonWeather` (no tailings or plant demand outside operation).
+
+    Forecast modes: "normal" as `RecordWeather` (the coming rain with amount error and exact timing);
+    "issued" uses the forecast as it was actually issued, where the record has it (CSV columns fc_d1, fc_d2,
+    fc_d3: the rain for that hour as forecast 1, 2 and 3 days earlier; lead 0-24 h uses fc_d1, 24-48 h fc_d2,
+    48-72 h fc_d3, so the forecast used is never newer than it would have been)."""
+
+    def __init__(self, p, path, phase=0, seed=1, rain_scale=1.0):
+        super().__init__(p, path, seed=seed, rain_scale=rain_scale)
+        self.ph = phase
+        self.issued = None
+        with open(path, newline="") as f:
+            rows = list(csv.DictReader(f))
+        if rows and "fc_d1" in rows[0]:
+            self.issued = [[float(r[f"fc_d{k}"]) * rain_scale for r in rows] for k in (1, 2, 3)]
+
+    def phase(self, t):
+        return self.ph
+
+    def demand(self, t):
+        return super().demand(t) if self.ph == 0 else 0.0
+
+    def ext(self, t):
+        return dict(rain_mm_h=self.rain_mm_h(t), evap_mm_d=self.evap_mm_d(t), demand=self.demand(t),
+                    slurry=self.p.slurry_q if self.ph == 0 else 0.0, phase=self.ph)
+
+    def forecast(self, t, hours=72, mode="normal"):
+        if mode != "issued":
+            return super().forecast(t, hours, mode)
+        if self.issued is None:
+            raise ValueError("this record has no issued forecast (fc_d1..fc_d3)")
+        out = []
+        for k in range(hours):
+            i = int((t + (k + 0.5) * 3600) // 3600)
+            src = self.issued[min(k // 24, 2)]
+            out.append(src[i] if 0 <= i < len(src) else 0.0)
+        return out

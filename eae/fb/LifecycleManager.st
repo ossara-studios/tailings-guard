@@ -20,6 +20,7 @@ VAR_INPUT (* PARAMETERS *)
     MAX_DD : LREAL := 0.30;
     MOL_OP : LREAL := 6.5;
     MOL_CM : LREAL := 6.5;
+    CM_H_SP : LREAL := 5.0;
     CLOSURE_H_FINAL : LREAL := 3.5;
     CLOSURE_RATE : LREAL := 0.05;
     CLOSURE_DD : LREAL := 0.15;
@@ -96,12 +97,12 @@ IF ph = 0 THEN
     DD_MAX := MAX_DD;
 ELSIF ph = 1 THEN
     MOL := MOL_CM;
-    H_SP := H_OP - 0.5;
+    H_SP := CM_H_SP;            (* lowest level the decant serves: continuous control *)
     DD_MAX := MAX_DD;
 ELSIF ph = 2 THEN
     tgt := MAX(CLOSURE_H_FINAL, closure_h0 - CLOSURE_RATE * (T - closure_t0) / 86400.0);
     MOL := tgt + MOL_MARGIN;
-    H_SP := tgt;
+    H_SP := MAX(CLOSURE_H_FINAL, tgt - CLOSURE_RATE);   (* tomorrow's point on the curve *)
     DD_MAX := CLOSURE_DD;
 ELSE
     MOL := MOL_PC;

@@ -15,6 +15,7 @@
   python run_demo.py --weather FILE   replay an hourly weather record (CSV) instead of the design storm
   python run_demo.py --life           life stages: manual routine vs agent, routine seasons + slips (~1 min)
   python run_demo.py --hmi-mockups    draw the HMI mock-ups in eae/hmi/ from reference runs
+  python run_demo.py --incidents      Brumadinho, Sino-Metals and Chinchorro replayed; damages prevented (~40 s)
 """
 import argparse
 import csv
@@ -283,6 +284,7 @@ def cmd_selftest():
         good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
     check("AlarmPack.st packs the alarm word and display mode like the reference", good)
     ok &= selftest_life(check, balances)
+    ok &= selftest_incidents(check, balances)
     print("ALL PASS" if ok else "SOME CHECKS FAILED")
     return ok
 
@@ -331,11 +333,64 @@ def selftest_life(check, balances):
         check(f"{k}: workload adds up and the agent needs fewer hours", abs(tasks - m["workload_h"]) < 0.05
               and a["workload_h"] < m["workload_h"], f"manual {m['workload_h_per_week']} h/week, "
               f"agent {a['workload_h_per_week']} h/week")
+    for k in ("R_OP", "R_CM"):
+        m, a = _life_metrics((k, "fixed_rules")), _life_metrics((k, "predictive"))
+        check(f"{k}: the agent holds less water on average than the manual routine",
+              a["avg_pond_volume_Mm3"] < m["avg_pond_volume_Mm3"],
+              f"manual {m['avg_pond_volume_Mm3']} Mm3, agent {a['avg_pond_volume_Mm3']} Mm3")
     for scn in ("T_PHASE", "R_CL", "PC3_spillway_debris"):
         r_py, rows_py, _, _ = run_full(scn, "predictive")
         r_st, rows_st, _, _ = run_full(scn, "predictive", fb_factory=st_runtime.factory)
         check(f"Structured Text in eae/fb reproduces the reference on every scan ({scn})", rows_st == rows_py)
     return True
+
+
+def selftest_incidents(check, balances):
+    """Three real failures replayed: balances close, the trigger before each real failure is reproduced by today's
+    routine and not by the agent, the issued forecast is really used, a full contingency pond is only pumped into
+    when the dam is about to overtop, Structured Text matches."""
+    from concurrent.futures import ProcessPoolExecutor
+    from tsf.scenarios import run_full, INCIDENTS
+    from tsf import st_runtime, incidents
+    from tsf.weather import IncidentWeather
+    from tsf.params import P
+    print("Real failures replayed")
+    jobs = [(k, st) for k in INCIDENTS for st in ("fixed_rules", "predictive")]
+    with ProcessPoolExecutor() as ex:
+        res = dict(zip(jobs, ex.map(_incident_run, jobs)))
+    for (k, st), (r, ok_bal, detail, cp_ok) in res.items():
+        check(f"water balances close ({k}, {st})", ok_bal, detail)
+        if st == "predictive":
+            check(f"{k}: the agent never overflows the contingency pond", cp_ok)
+    for k in INCIDENTS:
+        m, a = res[(k, "fixed_rules")][0], res[(k, "predictive")][0]
+        check(f"{k}: today's routine reproduces '{incidents.STORY[k]['trigger']}', the agent does not",
+              incidents.trigger(k, m) and not incidents.trigger(k, a))
+        check(f"{k}: the agent releases no more untreated water than today's routine",
+              a["untreated_release_m3"] <= m["untreated_release_m3"],
+              f"{m['untreated_release_m3']:,} -> {a['untreated_release_m3']:,} m3")
+    wx = IncidentWeather(P(), Path("data/chinchorro_2024.csv"))
+    t = 10 * 86400.0
+    fc_i, fc_t = wx.forecast(t, 72, "issued"), [wx.rain_mm_h(t + (k + 0.5) * 3600) for k in range(72)]
+    check("Chinchorro: the optimizer gets the forecast as issued, not the rain that fell",
+          abs(sum(fc_i) - sum(fc_t)) > 1.0, f"72 h from 11 June: issued {sum(fc_i):.0f} mm, fell {sum(fc_t):.0f} mm")
+    r_py, rows_py, _, _ = run_full("C1_chinchorro_2024", "predictive")
+    r_st, rows_st, _, _ = run_full("C1_chinchorro_2024", "predictive", fb_factory=st_runtime.factory)
+    check("Structured Text in eae/fb reproduces the reference on every scan (C1_chinchorro_2024)", rows_st == rows_py)
+    return True
+
+
+def _incident_run(job):
+    from tsf.scenarios import run_full
+    r, rows, pl, site = run_full(*job)
+    errs = []
+    errs.append(pl.V - pl.V0 - (pl.slurry_in + pl.runoff_in - pl.evap - pl.seeped - pl.pumped - pl.decanted
+                                - pl.seep_collected + pl.sump_returned - pl.spillway_out - pl.spill))
+    errs.append(pl.sump - pl.sump0 - (pl.seep_collected - pl.sump_returned - pl.sump_overflow))
+    errs.append(pl.cp - pl.cp0 - (pl.to_cp + pl.decanted - pl.treated - pl.cp_returned - pl.cp_spill))
+    ok_bal = all(abs(e) < 1.0 for e in errs)
+    cp_ok = pl.cp_spill == 0                       # no contingency-pond overflow (the dam never neared its crest)
+    return r, ok_bal, "max error %.3f m3" % max(abs(e) for e in errs), cp_ok
 
 
 def _life_metrics(job):
@@ -417,7 +472,9 @@ def cmd_st_check():
     need("numpy")
     from concurrent.futures import ProcessPoolExecutor
     from tsf.scenarios import SCENARIOS, LIFE
-    jobs = [(scn, st) for scn in SCENARIOS for st in ("reactive", "predictive")] + [(scn, "predictive") for scn in LIFE]
+    from tsf.scenarios import INCIDENTS
+    jobs = [(scn, st) for scn in SCENARIOS for st in ("reactive", "predictive")] + \
+        [(scn, "predictive") for scn in list(LIFE) + list(INCIDENTS)]
     bad = 0
     with ProcessPoolExecutor() as ex:
         for (scn, st), same in zip(jobs, ex.map(_st_same, jobs)):
@@ -443,6 +500,23 @@ def cmd_life():
               f"   release {m['untreated_release_m3']:>7,} -> {a['untreated_release_m3']:>5,} m3   {det}")
     print(f"Done in {time.time() - t0:.0f} s. Start with results/life/summary.md, results/life/life_*.png and "
           "docs/FAILURE_CATALOGUE.md")
+    return True
+
+
+def cmd_incidents():
+    need("numpy", "matplotlib")
+    from tsf import incidents, damages
+    t0 = time.time()
+    print("Real failures replayed on our facility: Brumadinho 2019, Sino-Metals 2025, Chinchorro 2024 ...", flush=True)
+    res, summ, figs = incidents.build()
+    for k in incidents.KEYS:
+        m, a, s = res[k][incidents.MANUAL]["r"], res[k][incidents.AGENT]["r"], summ[k]
+        print(f"  {incidents.NAME[k]:28s} trigger: today {'YES' if s['trigger_manual'] else 'no '}, agent "
+              f"{'YES' if s['trigger_agent'] else 'no '}   release {m['untreated_release_m3']:>8,} -> "
+              f"{a['untreated_release_m3']:>6,} m3   avoided {damages.range_str(s['avoided_m3'])}")
+    if "life_slips" in summ:
+        print(f"  {'12 routine slips together':28s} avoided {damages.range_str(summ['life_slips']['avoided_m3'])}")
+    print(f"Done in {time.time() - t0:.0f} s. Start with docs/INCIDENTS.md and results/incidents/*.png")
     return True
 
 
@@ -474,6 +548,7 @@ def main():
                     help="compare: reference operator response time (0 = EAE with APPROVE wired TRUE)")
     ap.add_argument("--port-kit", action="store_true", help="regenerate the EAE port kit files in eae/")
     ap.add_argument("--life", action="store_true", help="life stages: manual routine vs agent")
+    ap.add_argument("--incidents", action="store_true", help="three real failures replayed; damages prevented")
     ap.add_argument("--hmi-mockups", action="store_true", help="draw the HMI mock-ups in eae/hmi/ from reference runs")
     ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
     ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
@@ -504,6 +579,8 @@ def main():
         sys.exit(0 if cmd_st_check() else 1)
     if a.life:
         sys.exit(0 if cmd_life() else 1)
+    if a.incidents:
+        sys.exit(0 if cmd_incidents() else 1)
     if a.hmi_mockups:
         sys.exit(0 if cmd_hmi_mockups() else 1)
     if a.weather:

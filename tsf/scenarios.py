@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from .params import P
-from .weather import Weather, RecordWeather, SeasonWeather
+from .weather import Weather, RecordWeather, SeasonWeather, IncidentWeather
 from .plant import Faults, LOG_HEADER
 from .application import Site
 from .model import Model
@@ -90,6 +90,43 @@ LIFE = {
 for _k, _v in LIFE.items():
     _v.setdefault("desc", SEASONS[_v["season"]]["desc"])
 LIFE_STRATEGIES = ["fixed_rules", "predictive"]
+
+# ---- three real failures, replayed on this facility (tsf/incidents.py, docs/INCIDENTS.md) ----
+# Our generic pond, not the real dams: the real rain before each failure (ERA5, data/fetch_incidents.py) and the
+# documented triggers and routine slips. Where a setting had to be chosen to reproduce what happened, it is listed
+# under "chosen" and explained in docs/INCIDENTS.md.
+INCIDENTS = {
+    "B1_brumadinho_2018": dict(
+        record="data/brumadinho_2018.csv", phase=1, h0=5.5, overrides=dict(catch=3e6),
+        faults=dict(pp_offset_kpa=6.0, pp_creep=60 * D, pp_creep_kpa_d=0.12, decant_block=45 * D,
+                    decant_block_frac=1.0),
+        slips=dict(interval=dict(data_review=720), unreported=("pp_creep",)),
+        repair_h=dict(decant_block=14 * 24, pp_creep=None),
+        desc="Brumadinho, 1 Oct 2018 - 25 Jan 2019: idle dam with a high water level in the wall; "
+             "dewatering line disconnected from mid-November for two weeks; wet-season pressure rise from December; "
+             "piezometers read monthly by hand; readings at emergency level not passed on",
+        chosen=dict(catch="small valley: the spring at the back was diverted in 2018 (expert panel)",
+                    pp_offset_kpa="wall starts just below the amber level (no internal drainage)",
+                    pp_creep_kpa_d="wet-season rise that takes today's routine into red within the record")),
+    "Z1_sino_metals_2025": dict(
+        record="data/chambishi_2025.csv", phase=0, h0=6.3, cp0=0.95e6, overrides=dict(catch=1.5e6),
+        faults=dict(piping=30 * D, piping_per_day=0.5),
+        slips=dict(skip=dict(sump_check=(0, 99), data_review=(0, 99), walkover=(0, 99))),
+        desc="Sino-Metals Leach Zambia, 1 Jan - 18 Feb 2025: operating in the wet season; internal erosion through "
+             "a wall from 31 January; the lower compartment (contingency pond) already 95 % full; no inspection, "
+             "maintenance or monitoring records kept",
+        chosen=dict(catch="flat Copperbelt site: little catchment beyond the dam itself",
+                    cp0="lower compartment with no buffer (reported by Daily Maverick)",
+                    piping_per_day="erosion fast enough to exceed both sump pumps within a week")),
+    "C1_chinchorro_2024": dict(
+        record="data/chinchorro_2024.csv", phase=0, h0=6.5, fc="issued",
+        overrides=dict(catch=28e6, crest=9.0, min_free=1.0),
+        desc="Chinchorro (Penablanca, Chile), 1-17 June 2024: frontal storm, 87 mm on 13 June; the dam "
+             "overtopped at about 20:00. The agent gets the forecast as it was actually issued",
+        chosen=dict(crest="1 m less freeboard than our design dam (crest 9 m; the 8 m level limit is kept)",
+                    catch="28 km2 catchment: of the sizes tried (24, 28, 31, 34 km2), the smallest at which today's routine overtops "
+                          "in the real rain, as the real dam did")),
+}
 REPAIR_H = dict(spigot_block=8, sump_pump_fail=8, decant_block=24, piping=48, pp_creep=72, spillway_block=24)
 FAULT_TYPES = list(REPAIR_H)
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,6 +135,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def make(scn, strat, overrides=None, weather_csv=None, fb_factory=None, rain_scale=None):
     if scn in LIFE:
         return make_life(scn, strat, overrides, fb_factory)
+    if scn in INCIDENTS:
+        return make_incident(scn, strat, overrides, fb_factory)
     cfg = SCENARIOS[scn]
     p = P(**(overrides or {}))
     if weather_csv:
@@ -123,6 +162,19 @@ def make_life(scn, strat, overrides=None, fb_factory=None):
     return cfg, p, wx, model, Site(p, strat, op, fb_factory, slips=cfg.get("slips"))
 
 
+def make_incident(scn, strat, overrides=None, fb_factory=None):
+    """overrides may carry fc_mode to change the forecast the optimizer gets (normal / issued / missed)."""
+    cfg = dict(INCIDENTS[scn])
+    ov = {**cfg.get("overrides", {}), **(overrides or {})}
+    fc = ov.pop("fc_mode", cfg.get("fc", "normal"))
+    p = P(**ov)
+    wx = IncidentWeather(p, ROOT / cfg["record"], cfg["phase"])
+    model = Model(p, wx, Faults(**cfg.get("faults", {})), fc_mode=fc, use_optimizer=(strat == "predictive"),
+                  h0=cfg["h0"], cp0=cfg.get("cp0"))
+    op = Operator("approve", p.operator_delay_h)
+    return cfg, p, wx, model, Site(p, strat, op, fb_factory, slips=cfg.get("slips"))
+
+
 def run(scn, strat, days=None, overrides=None, weather_csv=None):
     res, rows, _, _ = run_full(scn, strat, days, overrides, weather_csv)
     return res, rows
@@ -137,7 +189,7 @@ def run_full(scn, strat, days=None, overrides=None, weather_csv=None, fb_factory
     data = datalist.build(wx, int(days * DAY / p.dt), p.dt)
     s, rec = model.sensors(), model.rec
     rows = []
-    crew = Crew(p, model.plant, site, cfg.get("slips"))
+    crew = Crew(p, model.plant, site, cfg.get("slips"), cfg.get("repair_h"))
     for ext in data:
         s["rain"], s["demand"], s["phase"] = ext["rain_mm_h"], ext["demand"], ext.get("phase", 0)  # EAE's data list
         s["slurry_on"] = ext["slurry"] > 0
@@ -155,9 +207,10 @@ class Crew:
     """People who fix what was found: a fault the strategy has noticed is repaired REPAIR_H hours later (after
     the crew is back if it is away). Same repair times for both strategies; only the noticing differs."""
 
-    def __init__(self, p, plant, site, slips=None):
+    def __init__(self, p, plant, site, slips=None, repair_h=None):
         self.p, self.plant, self.site = p, plant, site
         self.slips = slips or {}
+        self.repair_h = {**REPAIR_H, **(repair_h or {})}   # None: the crew cannot clear it (only lower the pond)
         self.detect = {}                                 # fault -> time noticed (after it started)
         self.due = {}                                    # fault -> repair time
         self.done = {}
@@ -171,12 +224,15 @@ class Crew:
         for tf, what in self.site.findings():
             if what in self.detect or what in self.done or not self.started(what, tf):
                 continue
+            if self.site.manual and what in self.slips.get("unreported", ()):
+                continue                                   # seen in the data, but never passed on
             self.detect[what] = tf
             start = tf
             away = self.slips.get("crew_away")
             if away is not None and away[0] * DAY <= tf < (away[0] + away[1]) * DAY:
                 start = (away[0] + away[1]) * DAY
-            self.due[what] = start + REPAIR_H[what] * 3600
+            if self.repair_h[what] is not None:
+                self.due[what] = start + self.repair_h[what] * 3600
             if what in ("piping", "pp_creep") and self.site.manual:
                 self.site.routine.reduce = True            # engineer orders the pond lowered
         for what, td in list(self.due.items()):

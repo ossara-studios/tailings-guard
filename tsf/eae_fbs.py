@@ -334,15 +334,18 @@ class ApprovalGate:
 
 
 class ContingencyPondGuard:
-    """No transfers into a contingency pond above cp_high (the HH interlock overrides this)."""
+    """No transfers into a contingency pond above cp_high. The HH interlock overrides this only when the dam is
+    about to overtop (freeboard below cp_spill_free): then an overflow of the contingency pond is accepted to keep
+    water off the wall. Otherwise a full contingency pond is never pumped into, since its overflow is a release."""
 
     def __init__(self, p: P):
         self.p = p
-        self.Q_IN, self.CP_FRAC, self.HH, self.DEMAND = 0.0, 0.0, False, 0.0
+        self.Q_IN, self.CP_FRAC, self.HH, self.DEMAND, self.H = 0.0, 0.0, False, 0.0, p.h_op
         self.Q_OUT, self.CP_FULL = 0.0, False
 
     def run(self):
-        self.CP_FULL = self.CP_FRAC >= self.p.cp_high and not self.HH
+        p = self.p
+        self.CP_FULL = self.CP_FRAC >= p.cp_high and not (self.HH and self.H >= p.crest - p.cp_spill_free)
         self.Q_OUT = min(self.Q_IN, self.DEMAND) if self.CP_FULL else self.Q_IN
 
 
@@ -486,7 +489,7 @@ class TSF_WaterControl:
         g.APPROVE, g.REJECT = self.APPROVE, self.REJECT
         g.run()
         cpg = self.cpg
-        cpg.Q_IN, cpg.CP_FRAC, cpg.HH, cpg.DEMAND = g.Q_OUT, self.CP_FRAC, hhi.HH, self.DEMAND
+        cpg.Q_IN, cpg.CP_FRAC, cpg.HH, cpg.DEMAND, cpg.H = g.Q_OUT, self.CP_FRAC, hhi.HH, self.DEMAND, h
         cpg.run()
         ddg = self.ddg
         ddg.Q_IN, ddg.RATE, ddg.QIN, ddg.VALID, ddg.AMBER, ddg.HH, ddg.H = (cpg.Q_OUT, inf.RATE, inf.QIN, inf.VALID,
@@ -822,10 +825,11 @@ class LifecycleManager:
         if ph == PH_OPERATION:
             self.MOL, self.H_SP, self.DD_MAX = p.mol_op, p.h_op, p.max_dd
         elif ph == PH_CARE:
-            self.MOL, self.H_SP, self.DD_MAX = p.mol_cm, p.h_op - 0.5, p.max_dd
+            self.MOL, self.H_SP, self.DD_MAX = p.mol_cm, p.cm_h_sp, p.max_dd
         elif ph == PH_CLOSURE:
             tgt = max(p.closure_h_final, self.closure_h0 - p.closure_rate * (self.T - self.closure_t0) / 86400)
-            self.MOL, self.H_SP, self.DD_MAX = tgt + p.mol_margin, tgt, p.closure_dd
+            # aim at tomorrow's point on the curve (as the crew does when it sets the day's flow)
+            self.MOL, self.H_SP, self.DD_MAX = tgt + p.mol_margin, max(p.closure_h_final, tgt - p.closure_rate), p.closure_dd
         else:
             self.MOL, self.H_SP, self.DD_MAX = p.mol_pc, p.mol_pc - 0.5, p.closure_dd
         if self.reduced and ph != PH_POST:                  # post-closure: no pumps, the spillway sets the level

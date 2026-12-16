@@ -53,6 +53,8 @@ class P:
     cp_cap: float = 1.0e6        # m3 capacity
     cp_init: float = 0.0         # m3 at start (empty, so make-up water use is visible)
     cp_high: float = 0.95        # fraction full at which EAE blocks transfers
+    cp_spill_free: float = 0.5   # m freeboard below which the HH interlock may still pump into a full contingency
+                                 # pond (its overflow is a release: accepted only when the dam is about to overtop)
     cp_return_max: float = 0.5   # m3/s max return flow to the plant water tank
     cp_return_below: float = 0.7  # tank fraction below which the contingency pond starts returning water
 
@@ -142,6 +144,9 @@ class P:
     # --- life stages (phase 0 operation, 1 care & maintenance, 2 closure, 3 post-closure) ---
     mol_op: float = 6.5          # m maximum operating level in operation: keeps room for the 120 mm design storm
     mol_cm: float = 6.5          # m ... in care & maintenance
+    cm_h_sp: float = 5.0         # m agent's level target in care & maintenance: decant inlet + 1 m. Holding the
+                                 # lowest level the decant serves needs continuous control; the weekly crew
+                                 # keeps the OMS manual's h_op - 0.5 m for margin between visits
     closure_h_final: float = 3.5  # m pond level at the end of closure dewatering
     closure_rate: float = 0.05   # m/day planned dewatering rate (target curve), sized to the treatment permit
     closure_dd: float = 0.15     # m/day drawdown limit during closure (dam slopes saturated after years of operation)

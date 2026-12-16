@@ -14,6 +14,8 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
   discharge permit, spillway, dam-wall pore-pressure stand-in, 3-pump reclaim station, plant water tank;
 - a manual-routine baseline: today's OMS rounds, with the hours they take;
 - a forecast optimizer;
+- three real failures replayed on our facility (Brumadinho 2019, Sino-Metals 2025, Chinchorro 2024), with the
+  real weather before each and the environmental damages prevented;
 - the EAE application as 33 function blocks in Structured Text, with a build guide and HMI mock-ups for EAE 25;
 - pre-generated results.
 
@@ -23,34 +25,48 @@ No login needed. All graphs are already in `results/`.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 
-The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 99 self-checks, the
-16 storm scenarios and the 17 life-stage runs, and draws the graphs (about 8 minutes in total). `README.md` also
+The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 117 self-checks, the
+16 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
+total). `README.md` also
 gives the manual venv steps.
 
 **What to look at:**
-1. **`results/life/life_workload.png`.** People's hours per week, manual routine against the agent: 25 → 14 in
+1. **`docs/INCIDENTS.md` and `results/incidents/*.png`: three real failures, replayed.** Each uses the real
+   weather of the weeks before the failure and the documented triggers and slips, on our facility (not the real
+   dam). The question is whether today's routine reproduces the condition that came before the real failure, and
+   whether the agent does.
+   - **Brumadinho (2019):** wall pressure reaches the emergency level under today's routine (179 h, never
+     reported). With the agent it never does: the rise is reported within 7 days and the pond is lowered.
+   - **Sino-Metals (2025):** internal erosion is found in 22 h instead of 6.8 days. The untreated release falls
+     from 108,828 m³ to 9,344 m³.
+   - **Chinchorro (2024):** with the forecast as it was actually issued, the agent keeps the pond 0.7 m below the
+     crest. Today's routine overtops and releases 69,898 m³.
+   - **Damages prevented:** 169,000 m³ of untreated release avoided across the three, about US$0.3-18 M at real
+     clean-up costs of US$2-104 per m³. What was at stake in the real events: 270 lives and a US$7 bn settlement
+     (Brumadinho); US$420 M claimed (Sino-Metals). These are not predictions.
+2. **`results/life/life_workload.png`.** People's hours per week, manual routine against the agent: 25 → 14 in
    operation, 12 → 4 in care & maintenance, 19 → 10 in closure. The hours are assumptions to validate against an
    OMS manual.
-2. **`results/life/life_detection.png` and `docs/FAILURE_CATALOGUE.md`.** Twelve ordinary slips, the kind that
+3. **`results/life/life_detection.png` and `docs/FAILURE_CATALOGUE.md`.** Twelve ordinary slips, the kind that
    precede most real failures, each with a story card. Examples:
    - A seepage pump fails at night: found in 0.1 h instead of 11 h.
    - The crew is away when it fails: found in 0.1 h instead of 264 h, avoiding 26,000 m³ of untreated release.
    - A drain clogs years after closure: found in 4 days instead of 5 weeks.
-3. **`results/storm_capacity.png`.** The real March 2015 Atacama storm (105 mm in 48 h at Tierra Amarilla),
+4. **`results/storm_capacity.png`.** The real March 2015 Atacama storm (105 mm in 48 h at Tierra Amarilla),
    scaled up until each strategy lets the pond cross its 8.0 m limit.
    - Fixed rules survive 173 mm, EAE alone 178 mm, EAE with the forecast optimizer 220 mm.
    - Only ours survives the 200 mm design storm.
-4. **`results/strengths_A1_atacama_2015.png`, the real 2015 storm.**
+5. **`results/strengths_A1_atacama_2015.png`, the real 2015 storm.**
    - Peak level 6.80 m against 7.29 m.
    - 0 h with dam-wall water pressure above its amber trigger, against 132 h.
    - A dam-inspection request 35 h before the rain, against none.
-5. **`eae/HMI_SPEC.md`.** The nine HMI screens, each element mapped to the block output it shows.
+6. **`eae/HMI_SPEC.md`.** The nine HMI screens, each element mapped to the block output it shows.
 
 **The EAE side.** `eae/BUILD_GUIDE.md` builds the application in EAE 25 (Soft dPAC).
 - EAE replays the weather list and drives the Python model over OPC UA.
 - It gates every recommendation through its limits, interlocks and operator approval.
-- The self-test proves the Structured Text reproduces the Python reference on every 5-minute step, in all 49
-  storm and life runs.
+- The self-test proves the Structured Text reproduces the Python reference on every 5-minute step, in all 52
+  storm, life and real-failure runs.
 - `run_windows.bat --rehearse --live-scenario A2_atacama_2015_design --speed 1200` runs the same loop live, with a
   Python stand-in for EAE.
 
@@ -60,5 +76,8 @@ gives the manual venv steps.
 - Limits, weights and routine-task hours are assumptions for the engineer of record and the site to set.
 - When a closure schedule is pushed past the slope limit, the agent keeps to the limit and falls behind schedule.
 - Pumping ahead of a storm uses more energy.
+- The real-failure replays run on our facility, with some site settings chosen so the documented trigger can
+  occur (listed under "chosen" in `docs/INCIDENTS.md`). They show the condition before each failure being caught
+  early. They do not show that the real dams would have survived, and Brumadinho's liquefaction is not modelled.
 - In this model, make-up water differences mostly reflect where water is stored, so we do not claim the 2/5/10 %
   savings figures.

@@ -26,6 +26,7 @@ if "%~1"=="" (
   "%VPY%" run_demo.py --selftest
   "%VPY%" run_demo.py
   "%VPY%" run_demo.py --life
+  "%VPY%" run_demo.py --incidents
 ) else (
   "%VPY%" run_demo.py %*
 )

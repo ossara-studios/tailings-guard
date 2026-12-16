@@ -31,6 +31,7 @@ PUMP_EFF,0.75,,site design / equipment data
 CP_CAP,1000000.0,m3 capacity,site design / equipment data
 CP_INIT,0.0,"m3 at start (empty, so make-up water use is visible)",control design
 CP_HIGH,0.95,fraction full at which EAE blocks transfers,engineer of record
+CP_SPILL_FREE,0.5,m freeboard below which the HH interlock may still pump into a full contingency,control design
 CP_RETURN_MAX,0.5,m3/s max return flow to the plant water tank,site design / equipment data
 CP_RETURN_BELOW,0.7,tank fraction below which the contingency pond starts returning water,site design / equipment data
 TANK_CAP,20000.0,m3 (about 6 h of demand),site design / equipment data
@@ -105,6 +106,7 @@ APPROVE_BAND,0.15,m3/s above demand that EAE applies without operator approval,c
 OPERATOR_DELAY_H,0.5,default time for the operator to answer an HMI prompt,control design
 MOL_OP,6.5,m maximum operating level in operation: keeps room for the 120 mm design storm,engineer of record
 MOL_CM,6.5,m ... in care & maintenance,engineer of record
+CM_H_SP,5.0,m agent's level target in care & maintenance: decant inlet + 1 m. Holding the,control design
 CLOSURE_H_FINAL,3.5,m pond level at the end of closure dewatering,engineer of record
 CLOSURE_RATE,0.05,"m/day planned dewatering rate (target curve), sized to the treatment permit",engineer of record
 CLOSURE_DD,0.15,m/day drawdown limit during closure (dam slopes saturated after years of operation),engineer of record

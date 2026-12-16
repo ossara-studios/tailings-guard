@@ -34,6 +34,6 @@ Sump overflow is untreated mine water leaving site: a reportable release.
 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
-**Standard:** GISTM Req. 10.4 (water management); site discharge licence.
+**Standard:** GISTM Req. 6.1 (operate to the design intent), 7.4 (act on deviations through TARPs); site discharge licence.
 
 *Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*

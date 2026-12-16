@@ -136,6 +136,7 @@ class Routine:
         for name, (phases, every, _, hp, on_site) in self.tasks.items():
             if t < self.next[name]:
                 continue
+            every = self.slips.get("interval", {}).get(name, every)   # a task done less often than the manual says
             while self.next[name] <= t:
                 self.next[name] += every * H
             if phase not in phases:

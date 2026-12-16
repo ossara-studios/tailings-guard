@@ -97,7 +97,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 ## ContingencyPondGuard
 
-No transfers into a contingency pond above CP_HIGH full: the request is limited to plant demand. The very-high-level interlock overrides this (dam safety first). Events: REQ -> ALGORITHM REQ -> CNF
+No transfers into a contingency pond above CP_HIGH full: the request is limited to plant demand. The very-high-level interlock overrides this only when the dam is about to overtop (freeboard below CP_SPILL_FREE): an overflow of the contingency pond is a release, accepted only to keep water off the wall. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -107,7 +107,10 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | CP_FRAC | LREAL |  |
 | input | HH | BOOL |  |
 | input | DEMAND | LREAL |  |
+| input | H | LREAL |  |
 | parameter | CP_HIGH | LREAL | 0.95 |
+| parameter | CREST | LREAL | 10.0 |
+| parameter | CP_SPILL_FREE | LREAL | 0.5 |
 | output | Q_OUT | LREAL |  |
 | output | CP_FULL | BOOL |  |
 
@@ -520,6 +523,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | parameter | MAX_DD | LREAL | 0.30 |
 | parameter | MOL_OP | LREAL | 6.5 |
 | parameter | MOL_CM | LREAL | 6.5 |
+| parameter | CM_H_SP | LREAL | 5.0 |
 | parameter | CLOSURE_H_FINAL | LREAL | 3.5 |
 | parameter | CLOSURE_RATE | LREAL | 0.05 |
 | parameter | CLOSURE_DD | LREAL | 0.15 |

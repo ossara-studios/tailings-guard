@@ -26,14 +26,14 @@ Both stay inside the permit here; the difference is how long the storm allowance
 |---|---|---|---|
 | Found after | – | – | – |
 | Untreated release | 0 m³ | 0 m³ | 0 m³ / 0 m³ |
-| Hours lowering faster than the slope limit | 85.6 | 25.4 | 72.0 / 3.9 |
-| Hours above MOL | 462.5 | 361.1 | 244.2 / 174.2 |
+| Hours lowering faster than the slope limit | 85.6 | 22.7 | 72.0 / 3.9 |
+| Hours above MOL | 462.5 | 355.5 | 244.2 / 165.8 |
 | Hours with pore pressure above amber | 0.0 | 0.0 | 0.0 / 0.0 |
 | Hours with the beach short of target | 48.5 | 0.0 | 0.0 / 0.0 |
-| People's hours per week | 18.6 | 10.2 | 18.6 / 10.0 |
+| People's hours per week | 18.6 | 10.3 | 18.6 / 10.0 |
 
 Once a slip is found, the engineer may order the pond lowered for the rest of the season. That can leave the routine run with fewer hours above MOL or of short beach than its season without the slip.
 
-**Standard:** GISTM Req. 10.4; site discharge licence.
+**Standard:** GISTM Req. 6.1 (operate to the design intent, including closure); site discharge licence.
 
 *Draft card. Fit a real incident to it: keep the mechanism, replace the narrative.*
