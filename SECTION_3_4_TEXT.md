@@ -14,7 +14,8 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
   discharge permit, spillway, dam-wall pore-pressure stand-in, 3-pump reclaim station, plant water tank;
 - a manual-routine baseline: today's OMS rounds, with the hours they take;
 - a forecast optimizer;
-- three real failures replayed on our facility (Brumadinho 2019, Sino-Metals 2025, Chinchorro 2024), with the
+- three real failures replayed on our facility, one per life stage (Sino-Metals 2025 in operation, Brumadinho
+  2019 in care & maintenance, Chinchorro 2024 in closure), with the
   real weather before each and the environmental damages prevented;
 - the EAE application as 33 function blocks in Structured Text, with a build guide and HMI mock-ups for EAE 25;
 - pre-generated results.
@@ -25,7 +26,7 @@ No login needed. All graphs are already in `results/`.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 
-The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 130 self-checks, the
+The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 131 self-checks, the
 17 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
 total). `README.md` also
 gives the manual venv steps.
@@ -35,16 +36,17 @@ gives the manual venv steps.
    weather of the weeks before the failure and the documented triggers and slips, on our facility (not the real
    dam). The question is whether today's routine reproduces the condition that came before the real failure, and
    whether the agent does.
-   - **Brumadinho (2019):** wall pressure reaches the emergency level under today's routine (179 h, never
+   - **Brumadinho (2019, care & maintenance):** wall pressure reaches the emergency level under today's routine (179 h, never
      reported). The agent reports the rise within 7 days; at the chosen rate the wall never reaches red (at a
      faster rise it does, after the report).
-   - **Sino-Metals (2025):** internal erosion is found in 22 h instead of 6.8 days. The untreated release falls
+   - **Sino-Metals (2025, operation):** internal erosion is found in 22 h instead of 6.8 days. The untreated release falls
      from 108,828 m³ to 9,344 m³.
-   - **Chinchorro (2024):** with the forecast as it was actually issued, the agent keeps the pond 0.7 m below the
-     crest. Today's routine overtops and releases 69,898 m³. Most of the gain is level control (with no forecast
-     the agent still holds 0.5 m below); with an 11 % larger catchment both overtop and the agent releases 84 %
-     less.
-   - **Damages prevented:** 169,000 m³ of untreated release avoided across the three, about US$0.3-18 M at real
+   - **Chinchorro (2024, closure):** with the forecast as it was actually issued, the agent keeps the pond 0.7 m
+     below the crest. Today's closure routine overtops and releases 137,389 m³. The gain is level control
+     (with no forecast the agent still holds 0.65 m below); with an 18 % larger catchment both overtop and
+     the agent releases half as much. It does lower the pond faster than the closure slope limit for 56 h,
+     a weakness we disclose.
+   - **Damages prevented:** 237,000 m³ of untreated release avoided across the three, about US$0.5-25 M at real
      clean-up costs of US$2-104 per m³ (the high end includes managing the site afterwards). What was at stake in the real events: 270 lives and a US$7 bn settlement
      (Brumadinho); US$420 M claimed (Sino-Metals). These are not predictions.
 2. **`results/life/life_workload.png`.** People's hours per week, manual routine against the agent: 25 → 14 in

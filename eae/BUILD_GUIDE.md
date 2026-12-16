@@ -41,9 +41,11 @@ You can build and prove the water-control layer first (S2 storm), then add the l
 | `data/DataReplay_S2_extreme_storm.st` | The data list as a DataReplay FB: 4,032 scans of the 200 mm storm scenario |
 | `data/DataReplay_T_PHASE.st` | 20 days, operation → closure on day 5: the shortest run that exercises every lifecycle block |
 | `data/DataReplay_R_CL.st` | 90-day closure season with two storms (25,920 scans; large) |
+| `data/DataReplay_Z1_.., B1_.., C1_...st` | The three real failures: Sino-Metals (operation), Brumadinho (care & maintenance), Chinchorro (closure); see "Replay the three real failures" |
 | `data/*.csv` | The same data lists as CSV |
 | `test_vectors/<FB>.csv` | Every call of every block in the S2 reference run: inputs and outputs, for debugging one block at a time |
 | `test_vectors/T_PHASE/<FB>.csv` | The same for the life-stage run (every lifecycle block active) |
+| `test_vectors/{Z1,B1,C1}_*/<FB>.csv` | The same for the three real failures (Sino-Metals and Brumadinho: first 14 days) |
 | `HMI_SPEC.md` | HMI screens, every element mapped to a block output, with mock-ups in `hmi/` |
 
 ## Conventions in the .st files
@@ -328,7 +330,10 @@ READ #1.CNF -> READ #2.REQ -> READ #2.CNF -> DataReplay.REQ -> SYMLINK
 This order is `Site.status()` then `Site._scan_agent()` in `tsf/application.py`. Where a block reads another block's
 output from later in the scan (a feedback), it gets the previous scan's value. Those wires are marked **(prev)**.
 
-**OPCUA_READ #2 (19 values)**: `Model.Out.SeepFlow … SlurryOn` in the order of `opcua_nodes.csv`.
+**OPCUA_READ #2 (25 values)**: `Model.Out.SeepFlow … RepSpillway` in the order of `opcua_nodes.csv`. The six
+`Rep…` values are the site crew (on the model side): TRUE for one scan when it has repaired that fault, so the
+block that latched it resets, exactly as in the offline reference. The crew goes out a fixed time after EAE
+alarms on a fault (it reads the alarm words EAE writes), as offline.
 **OPCUA_WRITE #2 (17 values)**: `Model.In.Phase … EventCount`. Each block stays at or under 32 nodes.
 
 | Block | Input ← source |
@@ -338,12 +343,12 @@ output from later in the scan (a feedback), it gets the previous scan's value. T
 | TSF_WaterControl | CAP ← OutflowAllocator.CAP; QPUMP ← Out.Qpump + Out.DecFlow; H_SP, DD_MAX, PLANT_ON, Q_FF ← LifecycleManager |
 | OutflowAllocator (REQ) | Q_REQ ← TSF.Q_SP |
 | PumpStation (REQ) | Q_SP ← OutflowAllocator.Q_PUMP_SP |
-| DecantControl | Q_SP ← OutflowAllocator.Q_DEC_SP; DEC_FLOW ← Out.DecFlow; H ← TSF.H; RESET ← HMI (crew: decant cleared) |
-| DepositionControl | T ← SimTime; ENABLE ← LifecycleManager.DEPOSITION_ON; BEACH_SURVEY ← Out.BeachSurvey; H ← TSF.H; SFB1..4 ← Out.SpigFB1..4; RESET ← HMI (crew: spigot cleared) |
-| SeepageControl | SUMP ← Out.SumpFrac; RFB1/2 ← Out.SumpRun1/2; AV1/2 ← Out.SumpAvail1/2; RESET ← HMI (crew: sump pump repaired) |
-| SeepageMonitor | H ← TSF.H; LEVEL_OK ← TSF.LEVEL_OK; SEEP ← Out.SeepFlow; TURB ← Out.Turb; RESET ← HMI (engineer: accept repaired seepage) |
-| SpillwayMonitor | H ← TSF.H; SPILL_FLOW ← Out.SpillFlow; ENABLE ← LifecycleManager.PHASE = 3; RESET ← HMI (crew: spillway cleared) |
-| TrendMonitor | ENABLE ← LifecycleManager.TREND_ON; RU ← TSF.RU; H ← TSF.H; SEEP_RATIO, SEEP_OK ← SeepageMonitor.RATIO, RATIO_OK; RAIN ← `TSF.Rain`; RESET ← HMI (engineer, after a repair) |
+| DecantControl | Q_SP ← OutflowAllocator.Q_DEC_SP; DEC_FLOW ← Out.DecFlow; H ← TSF.H; RESET ← Out.RepDecant OR HMI button |
+| DepositionControl | T ← SimTime; ENABLE ← LifecycleManager.DEPOSITION_ON; BEACH_SURVEY ← Out.BeachSurvey; H ← TSF.H; SFB1..4 ← Out.SpigFB1..4; RESET ← Out.RepSpigot OR HMI button |
+| SeepageControl | SUMP ← Out.SumpFrac; RFB1/2 ← Out.SumpRun1/2; AV1/2 ← Out.SumpAvail1/2; RESET ← Out.RepSump OR HMI button |
+| SeepageMonitor | H ← TSF.H; LEVEL_OK ← TSF.LEVEL_OK; SEEP ← Out.SeepFlow; TURB ← Out.Turb; RESET ← Out.RepPiping OR HMI button (engineer accepts the repaired seepage) |
+| SpillwayMonitor | H ← TSF.H; SPILL_FLOW ← Out.SpillFlow; ENABLE ← LifecycleManager.PHASE = 3; RESET ← Out.RepSpillway OR HMI button |
+| TrendMonitor | ENABLE ← LifecycleManager.TREND_ON; RU ← TSF.RU; H ← TSF.H; SEEP_RATIO, SEEP_OK ← SeepageMonitor.RATIO, RATIO_OK; RAIN ← `TSF.Rain`; RESET ← Out.RepPiping OR Out.RepPressure OR HMI button |
 | TreatmentControl | ENABLE ← LifecycleManager.TREAT_ON; CP_FRAC ← Out.CPFrac; TREATED_TODAY ← Out.TreatedToday |
 | DesignBasisGuard | H ← TSF.H; MOL ← LifecycleManager.MOL; LEVEL_OK ← TSF.LEVEL_OK |
 | InspectionScheduler (new inputs) | BEACH ← DepositionControl.BEACH_EST; DD_MAX, GREEN_S ← LifecycleManager.DD_MAX, INSP_GREEN_S; SEEP_WARN ← SeepageMonitor.WARN; TREND_WARN ← TrendMonitor.WARN; ABOVE_MOL ← DesignBasisGuard.ABOVE_MOL |
@@ -422,24 +427,48 @@ The operator's timing matters, because approvals change pumping (inspections don
 - **Live operator.** The default reference approves 30 minutes (6 scans) after each prompt. Pressing Approve
   roughly 6 scans after the prompt gives a near-identical run.
 
-### Replay a real failure: Chinchorro, 13 June 2024
+### Replay the three real failures (one per life stage)
 
-`eae/data/DataReplay_C1_chinchorro_2024.st` is the real rain before the overtopping (ERA5), and the model server
-gives the optimizer the forecast as it was actually issued. Two EAE parameters differ from the standard facility:
+Each replay is a DataReplay block in `eae/data/` with the real weather before the failure, and the life stage in
+its `phase` column, so LifecycleManager adopts the stage on the first scan (no prompt). All three need the
+lifecycle layer (Step 4b). The faults (pressure rise, erosion, blocked line) and the starting pond are on the
+model-server side, and so is the site crew: it repairs a fault a set time after EAE alarms on it and
+pulses `Out.Rep…` so EAE resets the block (OPCUA_READ #2). In EAE only `CATCH` and, for Chinchorro, `CREST` change:
 
-| Block | Parameter | Standard | Chinchorro |
-|---|---|---|---|
-| ContingencyPondGuard | `CREST` | 10.0 m | **9.0 m** |
-| SafeModeEstimator | `CATCH` | 12,000,000 m² | **28,000,000 m²** |
+| Replay | Stage | DataReplay block | Length (5-min scans) | `CATCH` (SafeModeEstimator) | `CREST` (ContingencyPondGuard) |
+|---|---|---|---|---|---|
+| Sino-Metals, Feb 2025 | operation (0) | `DataReplay_Z1_sino_metals_2025.st` | 49 days (14,112) | **1,500,000 m²** | 10.0 m |
+| Brumadinho, Jan 2019 | care & maintenance (1) | `DataReplay_B1_brumadinho_2018.st` | 117 days (33,696) | **3,000,000 m²** | 10.0 m |
+| Chinchorro, Jun 2024 | closure (2) | `DataReplay_C1_chinchorro_2024.st` | 17 days (4,896) | **34,000,000 m²** | **9.0 m** |
 
-1. Set the two parameters, swap the DataReplay block for the Chinchorro one, start the model server with
-   `python run_demo.py --model-server --live-scenario C1_chinchorro_2024`.
+For each one:
+
+1. Set the parameters, swap in the DataReplay block, and start the model server with the same scenario:
+   `python run_demo.py --model-server --live-scenario <name>` (`Z1_sino_metals_2025`, `B1_brumadinho_2018` or
+   `C1_chinchorro_2024`). For Chinchorro the server gives the optimizer the forecast as it was actually issued.
 2. Run to the end of the list, then compare:
-   `python run_demo.py --compare-eae results/eae_run_C1_chinchorro_2024.csv --live-scenario C1_chinchorro_2024`.
-3. Expected (reference): peak 8.28 m, no overtopping. Test vectors: `eae/test_vectors/C1_chinchorro_2024/`.
+   `python run_demo.py --compare-eae results/eae_run_<name>.csv --live-scenario <name>`.
+3. Expected (reference, `docs/INCIDENTS.md`):
+   - Sino-Metals: erosion found after 21.8 h; 9,344 m³ released (today's routine: 6.8 days, 108,828 m³).
+   - Brumadinho: pressure rise reported after 6.9 days; never red (today's routine: 179 h at red, never reported).
+   - Chinchorro: peak 8.32 m, no overtopping (today's routine overtops on 14 June, 137,389 m³).
+4. Test vectors: `eae/test_vectors/C1_chinchorro_2024/` (whole run), `Z1_sino_metals_2025/` and
+   `B1_brumadinho_2018/` (first 14 days, to keep the files small; the whole run is checked by step 2).
 
-For the live demo this is the strongest run: real rain, a real issued forecast, and the HMI showing the agent
-hold the pond below a crest that today's routine overtops.
+**Demo speed.** The E_DELAY in the scan cycle sets it (Step 4). Suggested settings:
+
+| Replay | E_DELAY | Wall-clock time |
+|---|---|---|
+| Chinchorro | T#100ms | about 10 min (the storm on day 13 at about 7 min) |
+| Sino-Metals | T#40ms | about 10 min plus the OPC UA round trip per scan |
+| Brumadinho | T#0ms (as fast as the link allows) | about 6 min in the Python stand-in (10 ms per scan); expect 15-30 min on Soft dPAC. Start it before the presentation and show the HMI at the point you want |
+
+The model server cannot start part-way: the wall pressure and the trend history build up over the run, so a cold
+start in mid-January would change the story. `DataReplay_B1_brumadinho_2018.st` is about 3.6 MB of Structured
+Text, more than the 2.8 MB R_CL block; import it early on the target PC to check EAE accepts it.
+
+Rehearse any of them on one PC without EAE:
+`python run_demo.py --rehearse --live-scenario <name> --speed 20000`.
 
 ## Security: IEC 62443 zones and conduits
 

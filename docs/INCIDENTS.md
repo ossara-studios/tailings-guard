@@ -13,7 +13,7 @@ Two layers, neither a prediction (`tsf/damages.py`):
 |---|---|---|---|---|
 | [Brumadinho, Brazil (2019)](#b1_brumadinho_2018) | 0 / 0 | none | reproduced / no | US$7.0 bn |
 | [Sino-Metals, Zambia (2025)](#z1_sino_metals_2025) | 108,828 / 9,344 | US$199 k to US$10.3 M | reproduced / no | US$420.0 M claimed |
-| [Chinchorro, Chile (2024)](#c1_chinchorro_2024) | 69,898 / 0 | US$140 k to US$7.3 M | reproduced / no | US$55 k |
+| [Chinchorro, Chile (2024)](#c1_chinchorro_2024) | 137,389 / 0 | US$275 k to US$14.3 M | reproduced / no | US$55 k |
 | The 12 routine slips ([catalogue](FAILURE_CATALOGUE.md)), together | | US$194 k to US$10.1 M (97,000 m3) | | - |
 
 **"At stake" is never added to the damages avoided.** It shows what the condition preceded in the real event, not what the agent prevents. No total in this repository includes it.
@@ -116,41 +116,41 @@ Sources: [1](https://en.wikipedia.org/wiki/2025_Sino-Metals_Leach_Zambia_dam_dis
 
 **What happened.** On 13 June 2024, at about 20:00, the Chinchorro tailings dam of Minera Las Cenizas near Cabildo, Chile, overtopped during a frontal storm (about 100 mm) and the overflow eroded the wall. Tailings and contaminated water reached nearby ravines and the La Ligua river. The tailings were thickened, so little of them flowed. The environmental regulator (SMA) ordered measures within 24 hours and later brought five charges; the water authority (DGA) fined the company.
 
-**How it is replayed.** Operation, real ERA5 rain 1-14 June 2024 (87 mm on 13 June). The agent gets the rain forecast as it was actually issued 1-3 days ahead (Open-Meteo Previous Model Runs), not the true coming rain. A second agent run gets no forecast at all.
+**How it is replayed.** Closure: no tailings, the pond being dewatered on the closure curve through the decant and the treatment plant (permit-limited), with the contingency pond as the only other outlet. Real ERA5 rain 1-14 June 2024 (87 mm on 13 June). The agent gets the rain forecast as it was actually issued 1-3 days ahead (Open-Meteo Previous Model Runs), not the true coming rain. A second agent run gets no forecast at all.
 
 **Settings chosen to reproduce what happened** (everything else is our standard facility):
 - `crest`: 1 m less freeboard than our design dam (crest 9 m; the 8 m level limit is kept)
-- `catch`: 28 km2 catchment: of the sizes tried (24, 28, 31, 34 km2), the smallest at which today's routine overtops in the real rain, as the real dam did
+- `catch`: 34 km2 catchment: of the sizes tried (24, 28, 31, 34, 40, 48 km2), the smallest at which today's closure routine overtops in the real rain, as the real dam did
 
 **The forecast it got.** Rain on 13 June as forecast 3 days ahead: 46.3 mm; 2 days ahead: 82.2 mm; 1 day ahead: 58.6 mm. What fell (ERA5): 86.8 mm. The forecast also showed rain on 8 June that mostly did not come.
 
 | Measure | Manual routine (today) | Agent (EAE) | Agent, no forecast |
 |---|---|---|---|
 | Condition before the real failure: the dam overtops | **reproduced** | not reproduced | not reproduced |
-| Peak pond level (crest 9.0 m) | 9.00 m | 8.28 m | 8.51 m |
-| Overtopping (m3) | 69,898 | 0 | 0 |
-| First overtopping | 14 Jun 2024 05:45 | - | - |
-| Hours above the 8 m level limit | 106 | 94 | 101 |
-| Pumping energy (MWh) | 606 | 686 | 685 |
-| People's hours per week | 26.9 | 24.2 | 23.4 |
-| Untreated water released (m3) | 69,898 | 0 | 0 |
-| Clean-up cost of that release, low to high | US$140 k to US$7.3 M | none | none |
+| Peak pond level (crest 9.0 m) | 9.00 m | 8.32 m | 8.35 m |
+| Overtopping (m3) | 137,389 | 0 | 0 |
+| First overtopping | 14 Jun 2024 03:35 | - | - |
+| Hours above the 8 m level limit | 105 | 95 | 98 |
+| Pumping energy (MWh) | 0 | 104 | 110 |
+| People's hours per week | 20.9 | 27.5 | 25.9 |
+| Untreated water released (m3) | 137,389 | 0 | 0 |
+| Clean-up cost of that release, low to high | US$275 k to US$14.3 M | none | none |
 
-**Reading it.** The gain comes mostly from EAE's continuous level control: the agent with **no** forecast also avoids overtopping (peak 8.51 m), and the issued forecast adds 0.23 m of margin. "No release" holds at the chosen catchment. With an 11 % larger one (31 km²) both overtop and the agent releases 84 % less; at 40 km² both fail badly (table below). Pumps cannot move water beyond their capacity, which is why the design basis still matters.
+**Reading it.** In closure the only outlets are the decant, the permit-limited treatment plant and the contingency pond. Today's closure routine sets the dewatering flow once a day and lets the decant run; the agent keeps the level on the closure curve and uses the pumps and the contingency pond as the storm comes. The gain is EAE's continuous level control: the agent with **no** forecast also avoids overtopping (peak 8.35 m), and the issued forecast adds only 0.03 m. "No release" holds up to 34 km²; at 40 km² both overtop and the agent releases half as much; at 48 km² pumps cannot keep up (table below), which is why the design basis still matters. **One weakness shows here:** after the smaller rains the agent lowers the pond faster than the closure slope limit (0.15 m/day) for 56 h in total, at up to 0.22 m/day, because the drawdown guard works from an inflow estimate that lags as runoff falls away. The same happens for a few hours in the closure season runs (R_CL, CL2). To be tightened before a site trial.
 
 **How sensitive is this?** The catchment was chosen to reproduce what happened. The same runs at other values:
 
 | Catchment | Today: peak, released | Agent: peak, released | Agent, no forecast: peak, released |
 |---|---|---|---|
-| 24 km² | 8.69 m, 81 m³ | 8.12 m, 0 m³ | 8.54 m, 0 m³ |
-| 28 km² (chosen) | 9.00 m, 69,898 m³ | 8.28 m, 0 m³ | 8.51 m, 0 m³ |
-| 31 km² | 9.00 m, 295,130 m³ | 8.57 m, 46,363 m³ | 8.58 m, 44,715 m³ |
-| 34 km² | 9.00 m, 521,150 m³ | 8.85 m, 258,289 m³ | 8.87 m, 259,992 m³ |
-| 40 km² | 9.00 m, 972,159 m³ | 9.00 m, 648,851 m³ | 9.00 m, 648,964 m³ |
+| 28 km² | 8.59 m, 29 m³ | 7.88 m, 0 m³ | 8.00 m, 0 m³ |
+| 31 km² | 8.89 m, 434 m³ | 8.04 m, 0 m³ | 8.17 m, 0 m³ |
+| 34 km² (chosen) | 9.00 m, 137,389 m³ | 8.32 m, 0 m³ | 8.35 m, 0 m³ |
+| 40 km² | 9.00 m, 576,147 m³ | 8.80 m, 288,074 m³ | 8.80 m, 288,131 m³ |
+| 48 km² | 9.00 m, 1,162,531 m³ | 9.00 m, 848,584 m³ | 9.00 m, 848,584 m³ |
 
 ![C1_chinchorro_2024](../results/incidents/C1_chinchorro_2024.png)
 
-**What it does not show.** Our dam is given 1 m less freeboard and a catchment chosen so today's routine just overtops, as the real dam did; the real geometry is not published. Overtopping volumes are water, not tailings.
+**What it does not show.** Our dam is given 1 m less freeboard and a catchment chosen so today's closure routine just overtops, as the real dam did; the real geometry is not published. We replay it in closure so that the three replays cover three life stages; that is our choice, not a statement about the real dam's status. Overtopping volumes are water, not tailings.
 
 **At stake** (the real incident):
 - dam wall eroded by overtopping; tailings and contaminated water in the El Maqui and Rincon del Chinchorro ravines and the La Ligua river

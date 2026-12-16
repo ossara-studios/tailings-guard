@@ -30,12 +30,17 @@ OUT2 = [("SeepFlow", "Double"), ("Turb", "Double"), ("SumpFrac", "Double"), ("De
         ("DecPos", "Double"), ("BeachSurvey", "Double"), ("TreatFlow", "Double"), ("TreatedToday", "Double"),
         ("SpillFlow", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("SumpAvail1", "Boolean"),
         ("SumpAvail2", "Boolean"), ("SpigFB1", "Boolean"), ("SpigFB2", "Boolean"), ("SpigFB3", "Boolean"),
-        ("SpigFB4", "Boolean"), ("Phase", "Double"), ("SlurryOn", "Boolean")]
+        ("SpigFB4", "Boolean"), ("Phase", "Double"), ("SlurryOn", "Boolean"),
+        # the site crew (model side) has just repaired this fault: one-scan pulse to the block's RESET
+        ("RepSpigot", "Boolean"), ("RepSump", "Boolean"), ("RepDecant", "Boolean"), ("RepPiping", "Boolean"),
+        ("RepPressure", "Boolean"), ("RepSpillway", "Boolean")]
 OUT2_KEY = dict(SeepFlow="SEEP_FLOW", Turb="TURB", SumpFrac="SUMP_FRAC", DecFlow="DEC_FLOW", DecPos="DEC_POS",
                 BeachSurvey="BEACH_SURVEY", TreatFlow="TREAT_FLOW", TreatedToday="TREATED_TODAY",
                 SpillFlow="SPILL_FLOW", SumpRun1="SUMP_RUN1", SumpRun2="SUMP_RUN2", SumpAvail1="SUMP_AVAIL1",
                 SumpAvail2="SUMP_AVAIL2", SpigFB1="SPIG_FB1", SpigFB2="SPIG_FB2", SpigFB3="SPIG_FB3",
-                SpigFB4="SPIG_FB4", Phase="PHASE_NOW", SlurryOn="SLURRY_ON")
+                SpigFB4="SPIG_FB4", Phase="PHASE_NOW", SlurryOn="SLURRY_ON", RepSpigot="REP_spigot_block",
+                RepSump="REP_sump_pump_fail", RepDecant="REP_decant_block", RepPiping="REP_piping",
+                RepPressure="REP_pp_creep", RepSpillway="REP_spillway_block")
 IN2 = [("Phase", "Double"), ("Spig1", "Boolean"), ("Spig2", "Boolean"), ("Spig3", "Boolean"), ("Spig4", "Boolean"),
        ("DecPos", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("TreatPos", "Double"),
        ("EAEPhase", "Double"), ("EAEHsp", "Double"), ("EAEMol", "Double"), ("EAEQff", "Double"),

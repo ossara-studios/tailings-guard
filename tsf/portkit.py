@@ -7,7 +7,8 @@
   eae/data/DataReplay_<scenario>.st   the data list as a DataReplay function block (array initialisation)
   eae/test_vectors/<FB>.csv   per-scan inputs and outputs of each block in the S2 reference run
   eae/test_vectors/T_PHASE/   the same for a life-stage run (operation -> closure, every new block active)
-  eae/test_vectors/C1_chinchorro_2024/   the same for the Chinchorro replay (real rain, forecast as issued)
+  eae/test_vectors/C1_chinchorro_2024/   the same for the Chinchorro replay (closure; real rain, forecast as issued)
+  eae/test_vectors/Z1_.., B1_../        Sino-Metals (operation) and Brumadinho (care & maintenance), first 14 days
 
 The .st files in eae/fb/ are written by hand and are the source of truth; the self-test runs them.
 """
@@ -234,10 +235,10 @@ class _Recorder:
         return blk
 
 
-def write_test_vectors(out_dir, scn="S2_extreme_storm"):
+def write_test_vectors(out_dir, scn="S2_extreme_storm", days=None):
     from .scenarios import run_full
     rec = _Recorder()
-    run_full(scn, "predictive", fb_factory=rec.factory)
+    run_full(scn, "predictive", fb_factory=rec.factory, days=days)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, log in rec.calls.items():
         if name.endswith("#cols"):
@@ -253,7 +254,7 @@ def write_test_vectors(out_dir, scn="S2_extreme_storm"):
 
 
 def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_design", "T_PHASE", "R_CL",
-                     "C1_chinchorro_2024"), records=()):
+                     "Z1_sino_metals_2025", "B1_brumadinho_2018", "C1_chinchorro_2024"), records=()):
     EAE.mkdir(exist_ok=True)
     write_params(EAE / "params.csv")
     write_interfaces(EAE / "INTERFACES.md")
@@ -268,4 +269,7 @@ def build(scenarios=("S2_extreme_storm", "A1_atacama_2015", "A2_atacama_2015_des
     write_test_vectors(EAE / "test_vectors")
     write_test_vectors(EAE / "test_vectors" / "T_PHASE", "T_PHASE")
     write_test_vectors(EAE / "test_vectors" / "C1_chinchorro_2024", "C1_chinchorro_2024")
+    # the two long replays: first 14 days only (each FB in that stage; the full run is checked with --compare-eae)
+    write_test_vectors(EAE / "test_vectors" / "Z1_sino_metals_2025", "Z1_sino_metals_2025", days=14)
+    write_test_vectors(EAE / "test_vectors" / "B1_brumadinho_2018", "B1_brumadinho_2018", days=14)
     return ok

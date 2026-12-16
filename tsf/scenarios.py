@@ -120,13 +120,13 @@ INCIDENTS = {
                     cp0="lower compartment with no buffer (reported by Daily Maverick)",
                     piping_per_day="erosion fast enough to exceed both sump pumps within a week")),
     "C1_chinchorro_2024": dict(
-        record="data/chinchorro_2024.csv", phase=0, h0=6.5, fc="issued",
-        overrides=dict(catch=28e6, crest=9.0, min_free=1.0),
-        desc="Chinchorro (Penablanca, Chile), 1-17 June 2024: frontal storm, 87 mm on 13 June; the dam "
-             "overtopped at about 20:00. The agent gets the forecast as it was actually issued",
+        record="data/chinchorro_2024.csv", phase=2, h0=6.5, fc="issued",
+        overrides=dict(catch=34e6, crest=9.0, min_free=1.0),
+        desc="Chinchorro (Penablanca, Chile), 1-17 June 2024, in closure: frontal storm, 87 mm on 13 June; the "
+             "dam overtopped at about 20:00. The agent gets the forecast as it was actually issued",
         chosen=dict(crest="1 m less freeboard than our design dam (crest 9 m; the 8 m level limit is kept)",
-                    catch="28 km2 catchment: of the sizes tried (24, 28, 31, 34 km2), the smallest at which today's routine overtops "
-                          "in the real rain, as the real dam did")),
+                    catch="34 km2 catchment: of the sizes tried (24, 28, 31, 34, 40, 48 km2), the smallest at which "
+                          "today's closure routine overtops in the real rain, as the real dam did")),
 }
 REPAIR_H = dict(spigot_block=8, sump_pump_fail=8, decant_block=24, piping=48, pp_creep=72, spillway_block=24)
 FAULT_TYPES = list(REPAIR_H)

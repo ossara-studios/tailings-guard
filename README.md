@@ -30,9 +30,10 @@ approaches (Requirement 6.6).
 - **Better inside the same design basis:** in an operating wet month, 25 h above the maximum operating level
   instead of 146 h, and 0 h lowering the pond faster than the slope limit instead of 72 h. Less water held:
   2.91 → 2.76 Mm³ in operation, 2.48 → 2.37 Mm³ in care & maintenance (about equal in closure).
-- **Three real failures replayed** (Brumadinho, Sino-Metals, Chinchorro; Part 1): in each one, today's routine
-  reproduces the condition that came before the real failure and the agent does not. About 169,000 m³ of
-  untreated release is avoided, worth US$0.3-18 M at real clean-up costs.
+- **Three real failures replayed, one per life stage** (Sino-Metals in operation, Brumadinho in care &
+  maintenance, Chinchorro in closure; Part 1): in each one, today's routine reproduces the condition that came
+  before the real failure and the agent does not. About 237,000 m³ of untreated release is avoided, worth
+  US$0.5-25 M at real clean-up costs.
 - **No untreated releases** in any of the 12 "routine slip" cases. The manual routine releases up to 41,000 m³.
 - **Ahead of storms:** survives about 220 mm of the real 2015 Atacama storm shape (216-221 mm over 20 forecast
   seeds), against 173 mm for fixed rules.
@@ -70,15 +71,15 @@ not claim the real dams would have survived.
 
 | Replay | Condition before the real failure | Today's routine | Agent |
 |---|---|---|---|
-| **Brumadinho, Brazil (2019):** an idle dam with a high water level in the wall. The dewatering line is disconnected for 2 weeks and the wet season raises the pressure. Piezometers are read monthly and the emergency readings are not passed on. | Wall pressure at the red (emergency) level with no one told | **Reproduced:** red from 18 Jan, 179 h, never reported | **Not reproduced:** pressure rise **reported** 7 days after it starts; never red at the chosen rate (at a faster rise it reaches red too, but has reported it days before); part of the margin is its lower care & maintenance level (5.0 m vs 5.5 m) |
-| **Sino-Metals, Zambia (2025):** internal erosion through a wall in the wet season. The lower compartment is already 95 % full and no inspection records are kept. | Erosion running more than 3 days before anyone knows | **Reproduced:** found after 6.8 days; 108,828 m³ released | **Not reproduced:** found in 22 h; 9,344 m³ released (about 90 % less; found within 1.5 days at every erosion rate tried) |
-| **Chinchorro, Chile (2024):** a frontal storm, 87 mm on 13 June. The agent gets the forecast **as it was actually issued** 1-3 days ahead. | The dam overtops | **Reproduced:** overtops at 05:45 on 14 June (the real dam: about 20:00 on 13 June); 69,898 m³ | **Not reproduced** at the chosen catchment: peak 8.28 m, 0.7 m below the crest (still 94 h above the 8 m level limit, against 106 h); no release. The gain comes mostly from continuous level control: with no forecast at all, peak 8.51 m and no release; the issued forecast adds 0.23 m of margin. With an 11 % larger catchment both overtop and the agent releases 84 % less |
+| **Brumadinho, Brazil (2019), care & maintenance:** an idle dam with a high water level in the wall. The dewatering line is disconnected for 2 weeks and the wet season raises the pressure. Piezometers are read monthly and the emergency readings are not passed on. | Wall pressure at the red (emergency) level with no one told | **Reproduced:** red from 18 Jan, 179 h, never reported | **Not reproduced:** pressure rise **reported** 7 days after it starts; never red at the chosen rate (at a faster rise it reaches red too, but has reported it days before); part of the margin is its lower care & maintenance level (5.0 m vs 5.5 m) |
+| **Sino-Metals, Zambia (2025), operation:** internal erosion through a wall in the wet season. The lower compartment is already 95 % full and no inspection records are kept. | Erosion running more than 3 days before anyone knows | **Reproduced:** found after 6.8 days; 108,828 m³ released | **Not reproduced:** found in 22 h; 9,344 m³ released (about 90 % less; found within 1.5 days at every erosion rate tried) |
+| **Chinchorro, Chile (2024), closure:** a frontal storm, 87 mm on 13 June, while the pond is being dewatered (no plant; decant, permit-limited treatment and the contingency pond are the only outlets). The agent gets the forecast **as it was actually issued** 1-3 days ahead. | The dam overtops | **Reproduced:** overtops at 03:35 on 14 June (the real dam: about 20:00 on 13 June); 137,389 m³ | **Not reproduced** at the chosen catchment: peak 8.32 m, 0.7 m below the crest (still 95 h above the 8 m level limit, against 105 h); no release. The gain is continuous level control: with no forecast at all, peak 8.35 m and no release. At an 18 % larger catchment both overtop and the agent releases half as much. Weakness: it lowers the pond faster than the closure slope limit for 56 h (up to 0.22 m/day against 0.15) |
 
 **Projected environmental damages prevented** (`tsf/damages.py`). There are two layers, and neither is a
 prediction:
 1. **Measured release × real clean-up cost.** The model measures how much untreated water each run releases. We
    multiply that by a cost per m³ from real releases: US$2/m³ (Mount Polley 2014) to US$104/m³ (Piney Point
-   2021; that figure also covers managing the site afterwards, so it is an upper end). The water avoided is 99,484 m³ at Sino-Metals and 69,898 m³ at Chinchorro, about US$0.3-18 M
+   2021; that figure also covers managing the site afterwards, so it is an upper end). The water avoided is 99,484 m³ at Sino-Metals and 137,389 m³ at Chinchorro, about US$0.5-25 M
    together. The 12 routine slips (Part 2) avoid another 97,000 m³, US$0.2-10 M.
 2. **At stake.** We list a real incident's documented consequences only when today's routine reproduces the
    condition that came before it and the agent does not:
@@ -94,7 +95,7 @@ prediction:
 
    The replays depend on settings chosen to reproduce each real trigger. `docs/INCIDENTS.md` shows each result
    at other values ("How sensitive is this?"). In the replays the agent costs more people-time (Brumadinho 14.8
-   vs 10.1 h/week, Sino-Metals 16.5 vs 12.2), because today's routine there skips its tasks, as the real sites
+   vs 10.1 h/week, Sino-Metals 16.5 vs 12.2, Chinchorro 27.5 vs 20.9), because today's routine there skips its tasks, as the real sites
    did, and the agent sends people to look.
 
 ## Part 2: the life of the mine (manual routine vs agent)
@@ -269,7 +270,7 @@ Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run
 | `--incidents` | Brumadinho 2019, Sino-Metals 2025 and Chinchorro 2024 replayed on our facility, manual routine vs agent, with the damages prevented; graphs in `results/incidents/`, write-up in `docs/INCIDENTS.md` (about 40 s) |
 | `--life` | life stages: 4 routine seasons, a stage change and 12 routine slips, manual routine vs agent; graphs in `results/life/`, `docs/FAILURE_CATALOGUE.md` and `docs/stories/` (about 1 min) |
 | `A1_atacama_2015` (any scenario name) | just that scenario |
-| `--selftest` | 130 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
+| `--selftest` | 131 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
 | `--rehearse --live-scenario A2_atacama_2015_design --speed 1200` | live rehearsal: Python model server plus the Python EAE stand-in, one simulated day every 72 s |
 | `--model-server --live-scenario A1_atacama_2015` | the Python model as an OPC UA server for the EAE application to drive |
 | `--eae-standin` | the Python EAE stand-in against a running model server (fallback if EAE is unavailable) |

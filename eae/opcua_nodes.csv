@@ -46,6 +46,12 @@ ns=2;s=Model.Out.SpigFB3,Boolean,OPCUA_READ #2,DepositionControl.SFB3
 ns=2;s=Model.Out.SpigFB4,Boolean,OPCUA_READ #2,DepositionControl.SFB4
 ns=2;s=Model.Out.Phase,Double,OPCUA_READ #2,HMI display (stage the model is running)
 ns=2;s=Model.Out.SlurryOn,Boolean,OPCUA_READ #2,HMI display
+ns=2;s=Model.Out.RepSpigot,Boolean,OPCUA_READ #2,presenter / diagnostics
+ns=2;s=Model.Out.RepSump,Boolean,OPCUA_READ #2,presenter / diagnostics
+ns=2;s=Model.Out.RepDecant,Boolean,OPCUA_READ #2,presenter / diagnostics
+ns=2;s=Model.Out.RepPiping,Boolean,OPCUA_READ #2,presenter / diagnostics
+ns=2;s=Model.Out.RepPressure,Boolean,OPCUA_READ #2,presenter / diagnostics
+ns=2;s=Model.Out.RepSpillway,Boolean,OPCUA_READ #2,presenter / diagnostics
 ns=2;s=Model.In.Step,Double,OPCUA_WRITE #1,DataReplay.STEP
 ns=2;s=Model.In.Rain,Double,OPCUA_WRITE #1,DataReplay.RAIN
 ns=2;s=Model.In.Evap,Double,OPCUA_WRITE #1,DataReplay.EVAP

@@ -94,17 +94,24 @@ STORY = {
                  "and contaminated water reached nearby ravines and the La Ligua river. The tailings were "
                  "thickened, so little of them flowed. The environmental regulator (SMA) ordered measures within "
                  "24 hours and later brought five charges; the water authority (DGA) fined the company.",
-        replay="Operation, real ERA5 rain 1-14 June 2024 (87 mm on 13 June). The agent gets the rain forecast as "
+        replay="Closure: no tailings, the pond being dewatered on the closure curve through the decant and the "
+               "treatment plant (permit-limited), with the contingency pond as the only other outlet. Real ERA5 rain 1-14 June 2024 (87 mm on 13 June). The agent gets the rain forecast as "
                "it was actually issued 1-3 days ahead (Open-Meteo Previous Model Runs), not the true coming rain. "
                "A second agent run gets no forecast at all.",
         trigger="the dam overtops",
-        reading="**Reading it.** The gain comes mostly from EAE's continuous level control: the agent with **no** "
-                "forecast also avoids overtopping (peak 8.51 m), and the issued forecast adds 0.23 m of margin. "
-                "\"No release\" holds at the chosen catchment. With an 11 % larger one (31 km²) both overtop and the "
-                "agent releases 84 % less; at 40 km² both fail badly (table below). Pumps cannot move water beyond "
-                "their capacity, which is why the design basis still matters.",
-        limits="Our dam is given 1 m less freeboard and a catchment chosen so today's routine just overtops, as the "
-               "real dam did; the real geometry is not published. Overtopping volumes are water, not tailings."),
+        reading="**Reading it.** In closure the only outlets are the decant, the permit-limited treatment plant "
+                "and the contingency pond. Today's closure routine sets the dewatering flow once a day and lets the "
+                "decant run; the agent keeps the level on the closure curve and uses the pumps and the contingency "
+                "pond as the storm comes. The gain is EAE's continuous level control: the agent with **no** forecast "
+                "also avoids overtopping (peak 8.35 m), and the issued forecast adds only 0.03 m. \"No release\" "
+                "holds up to 34 km²; at 40 km² both overtop and the agent releases half as much; at 48 km² pumps "
+                "cannot keep up (table below), which is why the design basis still matters. **One weakness shows "
+                "here:** after the smaller rains the agent lowers the pond faster than the closure slope limit "
+                "(0.15 m/day) for 56 h in total, at up to 0.22 m/day, because the drawdown guard works from an "
+                "inflow estimate that lags as runoff falls away. The same happens for a few hours in the closure "
+                "season runs (R_CL, CL2). To be tightened before a site trial.",
+        limits="Our dam is given 1 m less freeboard and a catchment chosen so today's closure routine just overtops, "
+               "as the real dam did; the real geometry is not published. We replay it in closure so that the three replays cover three life stages; that is our choice, not a statement about the real dam's status. Overtopping volumes are water, not tailings."),
 }
 
 
@@ -134,7 +141,7 @@ def _one(job):
 
 # how sensitive is each conclusion to the one setting chosen to reproduce the real trigger?
 SENS = {
-    "C1_chinchorro_2024": dict(name="catchment", unit="km²", key="catch", values=(24, 28, 31, 34, 40), scale=1e6,
+    "C1_chinchorro_2024": dict(name="catchment", unit="km²", key="catch", values=(28, 31, 34, 40, 48), scale=1e6,
                                runs=(MANUAL, AGENT, AGENT_NOFC)),
     "B1_brumadinho_2018": dict(name="pressure rise", unit="kPa/day", fault="pp_creep_kpa_d", values=(0.08, 0.12, 0.2),
                                runs=(MANUAL, AGENT)),
@@ -179,7 +186,7 @@ def _sens_md(k, sens):
         L += ["| Erosion growth | Today: found after; released | Agent: found after; released |", "|---|---|---|"]
         f = lambda r: f"{_d(r['detection_delay_h'].get('piping'))}; {r['untreated_release_m3']:,} m³"
     for v in s["values"]:
-        mark = " (chosen)" if v == (28 if k.startswith("C1") else 0.12 if k.startswith("B1") else 0.5) else ""
+        mark = " (chosen)" if v == (34 if k.startswith("C1") else 0.12 if k.startswith("B1") else 0.5) else ""
         L.append(f"| {v:g} {s['unit']}{mark} | " + " | ".join(f(sens[k][v][st]) for st in s["runs"]) + " |")
     return L + [""]
 

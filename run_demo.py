@@ -409,6 +409,9 @@ def selftest_incidents(check, balances):
         check(f"{k}: the agent releases no more untreated water than today's routine",
               a["untreated_release_m3"] <= m["untreated_release_m3"],
               f"{m['untreated_release_m3']:,} -> {a['untreated_release_m3']:,} m3")
+    stages = {k: INCIDENTS[k]["phase"] for k in INCIDENTS}
+    check("one replay per life stage: Sino-Metals in operation, Brumadinho in care & maintenance, Chinchorro in closure",
+          stages == {"Z1_sino_metals_2025": 0, "B1_brumadinho_2018": 1, "C1_chinchorro_2024": 2}, str(stages))
     wx = IncidentWeather(P(), Path("data/chinchorro_2024.csv"))
     t = 10 * 86400.0
     fc_i, fc_t = wx.forecast(t, 72, "issued"), [wx.rain_mm_h(t + (k + 0.5) * 3600) for k in range(72)]

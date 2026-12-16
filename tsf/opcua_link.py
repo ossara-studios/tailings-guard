@@ -19,7 +19,9 @@ import time
 from asyncua import Client, Server, ua
 
 from . import datalist, nodes
-from .scenarios import make, metrics
+from .scenarios import make, metrics, Crew, FAULT_TYPES
+from .application import DETECTS
+from .eae_fbs import ALARM_BITS, ALARM2_BITS
 from .plant import LOG_HEADER
 
 NS = "urn:ossara:tsf"
@@ -48,11 +50,49 @@ def _good(dv):
     return sc is None or sc.is_good()
 
 
-class ModelServer:
-    """Wraps a Model in an OPC UA server. Model.Step advances it with whatever EAE has written to Model.In."""
+class _Work:
+    def log(self, *a):
+        pass
 
-    def __init__(self, model, scenario_name, url):
+
+class _Routine:
+    reduce = False
+    work = _Work()
+
+
+class AlarmFindings:
+    """The site crew's view of the plant, on the model side: what EAE has alarmed on (rising edges of the two
+    alarm words EAE writes before each Step), mapped to the fault to go and fix (application.DETECTS). The same
+    findings the Python application reports offline, so the crew repairs at the same scan."""
+    manual, phase = False, 0
+    routine = _Routine()
+
+    def __init__(self):
+        self.found, self.prev1, self.prev2, self.repaired_now = [], 0, 0, set()
+
+    def update(self, t, w1, w2):
+        for word, prev, bits in ((w1, self.prev1, ALARM_BITS), (w2, self.prev2, ALARM2_BITS)):
+            new = word & ~prev
+            self.found += [(t, DETECTS[n]) for i, n in enumerate(bits) if new >> i & 1 and n in DETECTS]
+        self.prev1, self.prev2 = w1, w2
+
+    def findings(self):
+        return sorted(self.found)
+
+    def repaired(self, what):
+        self.repaired_now.add(what)
+
+
+class ModelServer:
+    """Wraps a Model in an OPC UA server. Model.Step advances it with whatever EAE has written to Model.In.
+    With `cfg` (the scenario), a site crew on the model side repairs a fault REPAIR_H hours after EAE alarms on it,
+    as offline, and pulses Out.Rep<fault> so EAE resets the block that latched it."""
+
+    def __init__(self, model, scenario_name, url, cfg=None):
         self.model, self.name, self.url = model, scenario_name, url
+        self.view = AlarmFindings()
+        cfg = cfg or {}
+        self.crew = Crew(model.p, model.plant, self.view, cfg.get("slips"), cfg.get("repair_h"))
         self.nodes = {}
         self.steps = 0
         self.record = []                                # every step: what EAE sent and what the plant did
@@ -89,6 +129,8 @@ class ModelServer:
         """Lost sensors: the value is held at the last good reading and <name>_OK goes FALSE (like a gateway's
         quality bit), so one bad signal never fails EAE's whole OPCUA_READ."""
         s, rec = self.model.sensors(), self.model.rec
+        for what in FAULT_TYPES:
+            s["REP_" + what] = what in self.view.repaired_now
         for base in QUALITY:
             s[base + "_OK"] = not math.isnan(s[base])
             if math.isnan(s[base]):
@@ -143,6 +185,10 @@ class ModelServer:
         ext = dict(rain_mm_h=v["Rain"], evap_mm_d=v["Evap"], demand=v["Demand"], slurry=v["Slurry"],
                    phase=int(v["Phase"]))
         await self._faults()
+        t = self.model.plant.t
+        self.view.repaired_now = set()
+        self.view.update(t, int(v["AlarmWord"]), int(v["AlarmWord2"]))
+        self.crew.step(t)                               # the crew, as offline: after EAE's scan, before the plant step
         self.model.step(cmd, ext, dict(level=v["EAELevel"], cap=v["EAECap"], phase=int(v["EAEPhase"]),
                                        h_sp=v["EAEHsp"], mol=v["EAEMol"], q_ff=v["EAEQff"], opt_on=v["EAEOptOn"]))
         self.steps += 1
@@ -184,6 +230,9 @@ class EAEStandIn:
                         s[base] = math.nan
                 for (name, vt), dv in zip(OUT2, await c.read_attributes(out2_nodes)):    # second OPCUA_READ
                     s[OUT2_KEY[name]] = dv.Value.Value
+                for what in FAULT_TYPES:                # crew repaired it on the last step: reset the block
+                    if s.pop("REP_" + what):
+                        site.repaired(what)
                 rv = {name: dv.Value.Value for (name, _), dv in zip(REC, dvs[len(OUT):])}
                 rec = None if rv["T"] <= NO_REC / 10 else dict(t=rv["T"], q=rv["Q"], emergency=rv["Emergency"],
                                                                infeasible=rv["Infeasible"], p90=rv["P90"],
@@ -229,7 +278,7 @@ async def _check(scn, strategy, days, port):
     _quiet()
     url = f"opc.tcp://127.0.0.1:{port}/ossara/model"
     cfg, p, model, site, data = build(scn, strategy, days=days)
-    server = ModelServer(model, scn, url)
+    server = ModelServer(model, scn, url, cfg)
     await server.start()
     rows = []
     try:
@@ -252,7 +301,7 @@ async def _serve(scn, record, port, days, out_csv):
     _quiet()
     url = f"opc.tcp://0.0.0.0:{port}/ossara/model"
     cfg, p, model, site, data = build(scn, "predictive", record=record, days=days)
-    server = ModelServer(model, scn if not record else record, url)
+    server = ModelServer(model, scn if not record else record, url, cfg)
     idx = await server.start()
     print(f"Python model OPC UA server: opc.tcp://<this-pc>:{port}/ossara/model   (security None, anonymous)")
     print(f"namespace {NS} = index {idx}; nodes like ns={idx};s=Model.Out.L1, method ns={idx};s=Model.Step")
@@ -292,7 +341,7 @@ async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
     server = None
     if rehearse_port:                                   # model server in the same process (rehearsal)
         url = f"opc.tcp://127.0.0.1:{rehearse_port}/ossara/model"
-        server = ModelServer(model, scn, url)
+        server = ModelServer(model, scn, url, cfg)
         await server.start()
 
     def on_scan(k, s, cmd, info):
