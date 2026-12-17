@@ -37,7 +37,7 @@ VAR_INPUT
     GREEN_S : LREAL := 604800.0;  (* s, routine interval for this stage, LifecycleManager.INSP_GREEN_S *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     H_MAX : LREAL := 8.0;       (* m, level limit *)
     PP_REF_FOUND : LREAL := 31.392;  (* kPa, foundation reference pressure *)
     MAX_DD : LREAL := 0.30;
@@ -97,7 +97,7 @@ VAR
     above_t : LREAL := 0.0;
     worst : INT := 0;
     t_last : LREAL := 0.0;
-    eq : BOOL := FALSE;
+    eq_on : BOOL := FALSE;
     thr : ARRAY[0..2] OF LREAL;
     below : BOOL := FALSE;
     below_t : LREAL := 0.0;
@@ -148,9 +148,9 @@ IF HH THEN
 ELSE
     dd_limit := dd_limit * 1.0;
 END_IF;
-acc_rain := acc_rain + RAIN * DT / 3600.0;
+acc_rain := acc_rain + RAIN * DT_S / 3600.0;
 scan_in_hour := scan_in_hour + 1;
-IF INT_TO_LREAL(scan_in_hour) * DT >= 3600.0 THEN
+IF INT_TO_LREAL(scan_in_hour) * DT_S >= 3600.0 THEN
     rain_hist[rain_head] := acc_rain;
     rain_head := (rain_head + 1) MOD 72;
     acc_rain := 0.0;
@@ -168,13 +168,13 @@ END_IF;
 IF LEVEL_OK AND (H > H_MAX) THEN
     above_t := T;
 END_IF;
-eq_new := (PGA >= EQ_PGA_G) AND NOT eq;
+eq_new := (PGA >= EQ_PGA_G) AND NOT eq_on;
 IF PGA >= EQ_PGA_G THEN
-    eq := TRUE;
+    eq_on := TRUE;
 END_IF;
 just_done := DONE;
 IF just_done THEN
-    eq := FALSE;
+    eq_on := FALSE;
 END_IF;
 s_lvl := W_PP_LEVEL * MIN(MAX((RU - INSP_RU0) / (RU_RED - INSP_RU0), 0.0), 1.0);
 rise := 0.0;
@@ -228,7 +228,7 @@ IF ABOVE_MOL THEN
     s_new := s_new + W_BASIS;
 END_IF;
 sc := MIN(s_lvl + s_trend + s_beach + s_rain + s_fc + s_load + s_health + s_new, 100.0);
-IF eq THEN
+IF eq_on THEN
     sc := 100.0;
 END_IF;
 thr[0] := BAND_YELLOW;
@@ -288,7 +288,7 @@ IF eq_new AND NOT just_done AND (T + INSP_RED_H * 3600.0 < DUE_T) THEN
 END_IF;
 BAND := nb;
 SCORE := sc;
-EQ_LATCH := eq;
+EQ_LATCH := eq_on;
 DUE := T >= DUE_T;
 OVERDUE := T > DUE_T;
 END_ALGORITHM

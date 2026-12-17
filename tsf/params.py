@@ -77,6 +77,7 @@ class P:
     ru_amber: float = 0.85       # pore-pressure trigger levels (ratio to reference)
     ru_red: float = 0.95
     ru_hyst: float = 0.02        # deadband on the trigger levels
+    ru_red_off_delay_s: float = 3600.0  # s of valid readings below the deadband before red clears (raising is immediate)
     h_hh: float = 7.7            # m very-high-level interlock (trip)
     h_hh_reset: float = 7.6      # m interlock reset (deadband stops chattering on sensor noise)
     h_alarm: float = 7.5         # m high-level alarm (operator action in the fixed-rules baseline)

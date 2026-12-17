@@ -7,7 +7,7 @@ VAR_INPUT
     TANK : LREAL;               (* tank level, fraction full (Model.Out.TankFrac) *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     TANK_SP : LREAL := 0.5;
     MAKEUP_KP : LREAL := 4.0;
     MAKEUP_TI_S : LREAL := 7200.0;
@@ -27,7 +27,7 @@ ALGORITHM REQ
 e := TANK_SP - TANK;
 u := MAKEUP_KP * e + integ;
 IF ((0.0 < u) AND (u < 1.0)) OR ((u >= 1.0) AND (e < 0.0)) OR ((u <= 0.0) AND (e > 0.0)) THEN
-    integ := integ + MAKEUP_KP * e * DT / MAKEUP_TI_S;
+    integ := integ + MAKEUP_KP * e * DT_S / MAKEUP_TI_S;
 END_IF;
 POS := MIN(MAX(MAKEUP_KP * e + integ, 0.0), 1.0);
 END_ALGORITHM

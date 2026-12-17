@@ -11,7 +11,7 @@ VAR_INPUT
     QPUMP : LREAL;              (* m3/s, measured reclaim flow *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;        (* s, scan period *)
+    DT_S : LREAL := 300.0;        (* s, scan period *)
     A0 : LREAL := 300000.0;     (* m2 *)
     A1 : LREAL := 50000.0;      (* m2 per m *)
     H_OP : LREAL := 6.0;        (* m *)
@@ -31,7 +31,7 @@ VAR
     v_est : LREAL;              (* m3, estimated pond volume *)
 END_VAR
 VAR_TEMP
-    a_ : LREAL;
+    a_half : LREAL;
     lv : LREAL;
     a_est : LREAL;
 END_VAR
@@ -42,17 +42,17 @@ v_est := A0 * H_OP + 0.5 * A1 * H_OP * H_OP;
 END_ALGORITHM
 
 ALGORITHM REQ
-a_ := 0.5 * A1;
+a_half := 0.5 * A1;
 IF LEVEL_OK THEN
     H := H_MEAS;
     LEVEL_LOST := FALSE;
     v_est := A0 * H + 0.5 * A1 * H * H;
 ELSE
-    lv := (-A0 + SQRT(A0 * A0 + 4.0 * a_ * v_est)) / (2.0 * a_);
+    lv := (-A0 + SQRT(A0 * A0 + 4.0 * a_half * v_est)) / (2.0 * a_half);
     a_est := A0 + A1 * lv;
     QIN_MODEL := SLURRY_Q - SEEP_LOSS - EVAP_MM_D / 86400.0 / 1000.0 * PAN_K * a_est + RAIN / 3600000.0 * (CATCH * RUNOFF + a_est);
-    v_est := MAX(v_est + (QIN_MODEL - QPUMP) * DT, 0.0);
-    H := (-A0 + SQRT(A0 * A0 + 4.0 * a_ * v_est)) / (2.0 * a_);
+    v_est := MAX(v_est + (QIN_MODEL - QPUMP) * DT_S, 0.0);
+    H := (-A0 + SQRT(A0 * A0 + 4.0 * a_half * v_est)) / (2.0 * a_half);
     LEVEL_LOST := TRUE;
 END_IF;
 END_ALGORITHM

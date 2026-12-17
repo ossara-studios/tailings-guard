@@ -10,7 +10,7 @@ VAR_INPUT
     Q_FF : LREAL;               (* m3/s, planned dewatering flow, LifecycleManager.Q_FF *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     H_OP : LREAL := 6.0;        (* m, operating level = setpoint *)
     LC_TAU_S : LREAL := 1800.0;
     LC_GAIN : LREAL := 0.5;     (* m3/s per m *)
@@ -25,7 +25,7 @@ H_FILT := H_OP;
 END_ALGORITHM
 
 ALGORITHM REQ
-H_FILT := H_FILT + (H - H_FILT) * DT / (LC_TAU_S + DT);
+H_FILT := H_FILT + (H - H_FILT) * DT_S / (LC_TAU_S + DT_S);
 Q := DEMAND + Q_FF + LC_GAIN * (H_FILT - H_SP);
 END_ALGORITHM
 

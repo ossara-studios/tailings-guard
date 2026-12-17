@@ -134,6 +134,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def make(scn, strat, overrides=None, weather_csv=None, fb_factory=None, rain_scale=None):
+    if scn in DEMOS:
+        assert strat == "predictive" and weather_csv is None and rain_scale is None, f"{scn} is a run of the agent"
+        return start_late(*DEMOS[scn], overrides, fb_factory)
     if scn in LIFE:
         return make_life(scn, strat, overrides, fb_factory)
     if scn in INCIDENTS:
@@ -185,10 +188,42 @@ def run(scn, strat, days=None, overrides=None, weather_csv=None):
     return res, rows
 
 
+# Short live demos: (full run, first day, last day). They start just before the story begins, not at day 0. Sino-Metals:
+# erosion starts on day 30; Brumadinho: the pressure starts to rise on day 60; Chinchorro: the storm starts on day 12.
+DEMOS = {"S2_demo": ("S2_extreme_storm", 2, 10), "T_PHASE_demo": ("T_PHASE", 4, 14.5),
+         "Z1_demo": ("Z1_sino_metals_2025", 28, 36), "B1_demo": ("B1_brumadinho_2018", 59, 76.5),
+         "C1_demo": ("C1_chinchorro_2024", 9, 16)}
+
+
+def start_late(scn, day, last, overrides=None, fb_factory=None):
+    """A scenario from `day` on, for a short live demo: the agent runs the days before, offline, so the pond, the walls
+    and the faults are as they would be then. The control application starts fresh, as EAE does when it is deployed.
+    Returns the same as make()."""
+    from .devices import Devices
+    cfg, p, wx, model, site = make(scn, "predictive", overrides)
+    plant, s, rec = model.plant, model.sensors(), model.rec
+    crew = Crew(p, plant, site, cfg.get("slips"), cfg.get("repair_h"))
+    for ext in datalist.build(wx, round(day * DAY / p.dt), p.dt):
+        s["rain"], s["demand"], s["phase"] = ext["rain_mm_h"], ext["demand"], ext.get("phase", 0)
+        s["slurry_on"] = ext["slurry"] > 0
+        s["VIS_SPILL_DEBRIS"] = plant.spill_blocked > 0
+        site.status(s)
+        cmd, _ = site.scan(s, rec)
+        crew.step(s["t"])
+        s, rec = model.step(cmd, ext, site.optimizer_inputs())
+    plant.crew = crew                                # jobs already reported stay with the crew
+    plant.dev = Devices(p)
+    plant.dev.start(wx.ext(plant.t).get("phase", 0))
+    plant.q_act = plant.dev.q_pump
+    model.s = plant.sensors()
+    wx.first, wx.days = len(plant.log), last
+    return cfg, p, wx, model, make(scn, "predictive", overrides, fb_factory=fb_factory)[4]
+
+
 def run_full(scn, strat, days=None, overrides=None, weather_csv=None, fb_factory=None, rain_scale=None):
     """One closed-loop run, in the same order as the live demo: EAE reads the instruments and the latest
     recommendation, runs its application on this step's row of the data list, writes its commands and calls
-    Model.Step (here a direct call instead of OPC UA)."""
+    a step of the model server (here a direct call instead of OPC UA)."""
     cfg, p, wx, model, site = make(scn, strat, overrides, weather_csv, fb_factory, rain_scale)
     days = days or getattr(wx, "days", DAYS)
     data = datalist.build(wx, int(days * DAY / p.dt), p.dt)
@@ -205,6 +240,8 @@ def run_full(scn, strat, days=None, overrides=None, weather_csv=None, fb_factory
         s, rec = model.step(cmd, ext, site.optimizer_inputs())
         rows.append(model.plant.log[-1] + (info["mode"], int(info["pending"]), ";".join(info["alarms"]),
                                            round(info["score"], 2), info["band"]))
+    if scn in DEMOS:                                 # the metrics are for whole runs
+        return None, rows, model.plant, site
     return metrics(scn, strat, p, model.plant, site, rows, cfg, crew), rows, model.plant, site
 
 
@@ -216,9 +253,11 @@ class Crew:
         self.p, self.plant, self.site = p, plant, site
         self.slips = slips or {}
         self.repair_h = {**REPAIR_H, **(repair_h or {})}   # None: the crew cannot clear it (only lower the pond)
-        self.detect = {}                                 # fault -> time noticed (after it started)
-        self.due = {}                                    # fault -> repair time
-        self.done = {}
+        before = getattr(plant, "crew", None)            # a run that starts late: jobs from the days before
+        self.detect = dict(before.detect) if before else {}   # fault -> time noticed (after it started)
+        self.due = dict(before.due) if before else {}    # fault -> repair time
+        plant.repair_due = self.due
+        self.done = dict(before.done) if before else {}
         self.false_alarms = 0
 
     def started(self, name, t):

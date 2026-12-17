@@ -2,49 +2,45 @@
 Folders under the object Model: In (EAE writes), Out (instruments), Rec (optimizer), Fault (presenter buttons),
 Info (diagnostics). Types are OPC UA built-in type names.
 
+EAE runs the pumps, valves and spigots (device blocks in TSF_Site), so In carries what they did (flows and running
+feedback), not commands. Out.Level is the true pond level at the pumps and the decant, for those blocks only: the
+control logic uses the transmitters L1 and L2. Out.Flt... says what is broken on a device in the coming step.
+
 EAE's OPCUA_READ / OPCUA_WRITE take at most 32 nodes each, so the nodes come in groups:
-  read 1  : OUT (22) + REC (6)           water control instruments and the optimizer recommendation
-  read 2  : OUT2 (19)                    life-stage equipment instruments (spigots, decant, seepage, treatment)
-  write 1 : IN (22)                      data list row, reclaim pump and valve commands, EAE status
-  write 2 : IN2 (17)                     life stage, spigot / decant / sump / treatment commands, EAE status
+  read 1  : OUT (17) + REC (6)           water instruments and the optimizer recommendation
+  read 2  : OUT2 (21)                    life-stage instruments, broken devices, crew repairs
+  write 1 : IN (18)                      data list row, reclaim pumps and make-up water, EAE status
+  write 2 : IN2 (19)                     life stage, spigots / decant / sump / treatment, EAE status
 """
 N_PUMPS = 3
+D, B = "Double", "Boolean"
 
-OUT = [("SimTime", "Double"), ("L1", "Double"), ("L2", "Double"), ("PP1", "Double"), ("PP2", "Double"),
-       ("PP3", "Double"), ("Qpump", "Double"), ("P_disch", "Double"), ("PGA", "Double"), ("TankFrac", "Double"),
-       ("CPFrac", "Double"), ("L1_OK", "Boolean"), ("L2_OK", "Boolean"), ("PP1_OK", "Boolean"),
-       ("PP2_OK", "Boolean"), ("PP3_OK", "Boolean")] + \
-      [(f"Run{i + 1}", "Boolean") for i in range(N_PUMPS)] + [(f"Avail{i + 1}", "Boolean") for i in range(N_PUMPS)]
-OUT_KEY = dict(SimTime="t", L1="L1", L2="L2", PP1="PP1", PP2="PP2", PP3="PP3", Qpump="Qpump", P_disch="P_disch",
-               PGA="PGA", TankFrac="tank_frac", CPFrac="cp_frac", L1_OK="L1_OK", L2_OK="L2_OK", PP1_OK="PP1_OK",
-               PP2_OK="PP2_OK", PP3_OK="PP3_OK",
-               **{f"Run{i + 1}": f"RUN{i + 1}" for i in range(N_PUMPS)},
-               **{f"Avail{i + 1}": f"AVAIL{i + 1}" for i in range(N_PUMPS)})
-REC = [("T", "Double"), ("Q", "Double"), ("Emergency", "Boolean"), ("Infeasible", "Boolean"), ("P90", "Double"),
-       ("FcRain72", "Double")]
-IN = [("Step", "Double"), ("Rain", "Double"), ("Evap", "Double"), ("Demand", "Double"), ("Slurry", "Double")] + \
-     [(f"Run{i + 1}", "Boolean") for i in range(N_PUMPS)] + [(f"Speed{i + 1}", "Double") for i in range(N_PUMPS)] + \
-     [("Makeup", "Double"), ("QSet", "Double"), ("EAELevel", "Double"), ("EAECap", "Double"),
-      ("Mode", "Double"), ("AlarmWord", "Double"), ("InspScore", "Double"), ("InspBand", "Double")]
-OUT2 = [("SeepFlow", "Double"), ("Turb", "Double"), ("SumpFrac", "Double"), ("DecFlow", "Double"),
-        ("DecPos", "Double"), ("BeachSurvey", "Double"), ("TreatFlow", "Double"), ("TreatedToday", "Double"),
-        ("SpillFlow", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("SumpAvail1", "Boolean"),
-        ("SumpAvail2", "Boolean"), ("SpigFB1", "Boolean"), ("SpigFB2", "Boolean"), ("SpigFB3", "Boolean"),
-        ("SpigFB4", "Boolean"), ("Phase", "Double"), ("SlurryOn", "Boolean"),
-        # the site crew (model side) has just repaired this fault: one-scan pulse to the block's RESET
-        ("RepSpigot", "Boolean"), ("RepSump", "Boolean"), ("RepDecant", "Boolean"), ("RepPiping", "Boolean"),
-        ("RepPressure", "Boolean"), ("RepSpillway", "Boolean")]
-OUT2_KEY = dict(SeepFlow="SEEP_FLOW", Turb="TURB", SumpFrac="SUMP_FRAC", DecFlow="DEC_FLOW", DecPos="DEC_POS",
-                BeachSurvey="BEACH_SURVEY", TreatFlow="TREAT_FLOW", TreatedToday="TREATED_TODAY",
-                SpillFlow="SPILL_FLOW", SumpRun1="SUMP_RUN1", SumpRun2="SUMP_RUN2", SumpAvail1="SUMP_AVAIL1",
-                SumpAvail2="SUMP_AVAIL2", SpigFB1="SPIG_FB1", SpigFB2="SPIG_FB2", SpigFB3="SPIG_FB3",
-                SpigFB4="SPIG_FB4", Phase="PHASE_NOW", SlurryOn="SLURRY_ON", RepSpigot="REP_spigot_block",
-                RepSump="REP_sump_pump_fail", RepDecant="REP_decant_block", RepPiping="REP_piping",
-                RepPressure="REP_pp_creep", RepSpillway="REP_spillway_block")
-IN2 = [("Phase", "Double"), ("Spig1", "Boolean"), ("Spig2", "Boolean"), ("Spig3", "Boolean"), ("Spig4", "Boolean"),
-       ("DecPos", "Double"), ("SumpRun1", "Boolean"), ("SumpRun2", "Boolean"), ("TreatPos", "Double"),
-       ("EAEPhase", "Double"), ("EAEHsp", "Double"), ("EAEMol", "Double"), ("EAEQff", "Double"),
-       ("EAEOptOn", "Boolean"), ("AlarmWord2", "Double"), ("StatusWord", "Double"), ("EventCount", "Double")]
+# (node, type, key in Plant.sensors)
+_OUT = [("SimTime", D, "t"), ("Level", D, "LEVEL_TRUE"), ("L1", D, "L1"), ("L2", D, "L2"), ("PP1", D, "PP1"),
+        ("PP2", D, "PP2"), ("PP3", D, "PP3"), ("PGA", D, "PGA"), ("TankFrac", D, "tank_frac"), ("CPFrac", D, "cp_frac"),
+        ("FltPumpTrip", D, "FLT_TRIP"), ("FltValveClosed", B, "FLT_VALVE"), ("L1_OK", B, "L1_OK"), ("L2_OK", B, "L2_OK"),
+        ("PP1_OK", B, "PP1_OK"), ("PP2_OK", B, "PP2_OK"), ("PP3_OK", B, "PP3_OK")]
+_OUT2 = [("SeepFlow", D, "SEEP_FLOW"), ("Turb", D, "TURB"), ("SumpFrac", D, "SUMP_FRAC"), ("DecFlow", D, "DEC_FLOW"),
+         ("BeachSurvey", D, "BEACH_SURVEY"), ("TreatFlow", D, "TREAT_FLOW"), ("TreatedToday", D, "TREATED_TODAY"),
+         ("SpillFlow", D, "SPILL_FLOW"), ("FltDecant", D, "FLT_DECANT")] + \
+        [(f"FltSpig{i}", B, f"FLT_SPIG{i}") for i in (1, 2, 3, 4)] + [(f"FltSump{i}", B, f"FLT_SUMP{i}") for i in (1, 2)] + \
+        [("RepSpigot", B, "REP_spigot_block"),         # the site crew (model side) has just repaired this fault:
+         ("RepSump", B, "REP_sump_pump_fail"),         # one-scan pulse to the block's RESET
+         ("RepDecant", B, "REP_decant_block"), ("RepPiping", B, "REP_piping"), ("RepPressure", B, "REP_pp_creep"),
+         ("RepSpillway", B, "REP_spillway_block")]
+OUT, OUT_KEY = [x[:2] for x in _OUT], {x[0]: x[2] for x in _OUT}
+OUT2, OUT2_KEY = [x[:2] for x in _OUT2], {x[0]: x[2] for x in _OUT2}
+REC = [("T", D), ("Q", D), ("Emergency", B), ("Infeasible", B), ("P90", D), ("FcRain72", D)]
+IN = [("Step", D), ("Rain", D), ("Evap", D), ("Demand", D), ("Slurry", D), ("Run1", B), ("Run2", B), ("Run3", B),
+      ("QPump", D), ("PDisch", D), ("QMakeup", D), ("QSet", D), ("EAELevel", D), ("EAECap", D), ("Mode", D),
+      ("AlarmWord", D), ("InspScore", D), ("InspBand", D)]
+IN2 = [("Phase", D), ("Spig1", B), ("Spig2", B), ("Spig3", B), ("Spig4", B), ("DecPos", D), ("QDec", D),
+       ("SumpRun1", B), ("SumpRun2", B), ("QSump", D), ("QTreat", D), ("EAEPhase", D), ("EAEHsp", D), ("EAEMol", D),
+       ("EAEQff", D), ("EAEOptOn", B), ("AlarmWord2", D), ("StatusWord", D), ("EventCount", D)]
+# data list label -> scenario. The method Model.Start_<label> starts that run from its first step.
+RUNS = {"S2": "S2_extreme_storm", "T_PHASE": "T_PHASE", "Z1": "Z1_sino_metals_2025", "B1": "B1_brumadinho_2018",
+        "C1": "C1_chinchorro_2024"}
+RUNS.update({f"{label}_DEMO": f"{label}_demo" for label in list(RUNS)})   # the short live demos, scenarios.DEMOS
 FAULT = [("PumpTrip", "Boolean"), ("L1Freeze", "Boolean"), ("LevelsLost", "Boolean"), ("ValveClosed", "Boolean"),
          ("Earthquake", "Boolean"), ("KillOptimizer", "Boolean"), ("SpigotBlock", "Boolean"),
          ("SumpPumpFail", "Boolean"), ("DecantBlock", "Boolean"), ("Piping", "Boolean"), ("PressureCreep", "Boolean"),

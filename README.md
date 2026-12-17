@@ -56,7 +56,7 @@ the routine work saved alone pays it back in about 0.6-7.5 years (`docs/COSTS.md
   reviews, quarterly visits after closure), with the hours each task takes.
 - **A forecast optimizer.** Every hour it plans 72 h ahead against 24 possible versions of the weather.
 - **The EAE control application**, as 33 function blocks in Structured Text (`eae/fb/`), verified to reproduce
-  the Python reference exactly. EAE drives the model over OPC UA (`eae/BUILD_GUIDE.md`). There are HMI mock-ups
+  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). EAE drives the model over OPC UA (`eae/BUILD_GUIDE.md`). There are HMI mock-ups
   for every screen (`eae/HMI_SPEC.md`).
 - **Real weather:** the March 2015 Atacama storm that flooded Copiapó, Tierra Amarilla and Chañaral
   (`docs/WHY_ATACAMA.md`).
@@ -270,9 +270,13 @@ Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run
 | `--incidents` | Brumadinho 2019, Sino-Metals 2025 and Chinchorro 2024 replayed on our facility, manual routine vs agent, with the damages prevented; graphs in `results/incidents/`, write-up in `docs/INCIDENTS.md` (about 40 s) |
 | `--life` | life stages: 4 routine seasons, a stage change and 12 routine slips, manual routine vs agent; graphs in `results/life/`, `docs/FAILURE_CATALOGUE.md` and `docs/stories/` (about 1 min) |
 | `A1_atacama_2015` (any scenario name) | just that scenario |
-| `--selftest` | 131 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
+| `--selftest` | 141 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
+| `--eae-project` | generates the native EAE blocks and import packages in `eae/project/`, and checks them with EAE's own compiler if EAE is installed |
+| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into an EAE solution (`eae/BUILD_GUIDE.md`, quick path). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
+| `--eae-check` | runs the generated EAE network through all 37 scenarios, plus both level sensors lost during the storm, and the life-stage and real-failure runs again with the HMI reset buttons (58 runs); every output must equal the reference on every scan (about 1 min) |
 | `--rehearse --live-scenario A2_atacama_2015_design --speed 1200` | live rehearsal: Python model server plus the Python EAE stand-in, one simulated day every 72 s |
-| `--model-server --live-scenario A1_atacama_2015` | the Python model as an OPC UA server for the EAE application to drive |
+| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls |
+| `--model-server` | the same model server in a terminal (development) |
 | `--eae-standin` | the Python EAE stand-in against a running model server (fallback if EAE is unavailable) |
 | `--compare-eae results/eae_run_<scenario>.csv --live-scenario <scenario>` | PASS/FAIL: does a recorded EAE run match the Python reference? |
 | `--opcua-check` | S2 over OPC UA; every scan must match the offline run |
@@ -285,16 +289,17 @@ Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run
 ## How it fits together (the live demo)
 
 ```
-EAE (Soft dPAC)                                           Python model (OPC UA server)
-  DataReplay: steps through the weather/demand list  --->  Model.In    the list row, pump and valve commands
-    and the life stage                               --->  Model.In2   spigots, decant, sump pumps, treatment,
-  Storm layer: validation, limits, interlocks,                          status and alarm words
+EAE (Soft dPAC)                                           Model on the computer (background, OPC UA server)
+  DataReplay: steps through the weather/demand list  --->  Model.Start_x  EAE starts a run from its first step
+    and the life stage                               --->  Model.In    the list row, what the pumps and valves did,
+  Storm layer: validation, limits, interlocks,                         EAE's status and alarm words
     approval gate, watchdog, SAFE mode, pump station,
-    make-up valve, inspection scheduler              --->  Model.Step  advance 5 minutes
-  Lifecycle layer: stage limits, design basis,       <---  Model.Out   instruments (levels, pressures, pumps, tank)
-    outflow split, decant, spigots, seepage,         <---  Model.Out2  seepage, turbidity, sump, decant, beach,
-    treatment, trends, surveillance, event log                         treatment, spillway, spigots, stage
-  HMI: 9 screens (eae/HMI_SPEC.md)                   <---  Model.Rec   the optimizer's recommendation
+    make-up valve, inspection scheduler                                (then the pond advances 5 minutes)
+  Lifecycle layer: stage limits, design basis,       <---  Model.Out   the pond's instruments (levels, pressures,
+    outflow split, decant, spigots, seepage,                           seepage, beach, tank) and what is broken
+    treatment, trends, surveillance, event log       <---  Model.Rec   the planner's recommendation
+  Pumps, valves and spigots (the ...Device blocks)
+  HMI (eae/HMI_SPEC.md)
 ```
 
 The optimizer never touches equipment. It only sees what EAE publishes, and EAE decides what is applied. The
@@ -307,7 +312,7 @@ is finished. Build the EAE side with `eae/BUILD_GUIDE.md`.
 |---|---|
 | LevelSensorCheck, LevelSelect | Bad-quality, range, spike and frozen-value checks on both level transmitters. Use their average, or the higher one if they disagree. |
 | SafeModeEstimator | Both level signals lost: estimate the level from a water balance and the rain gauge |
-| PiezoCheck | Pore-pressure ratio, with amber and red triggers |
+| PiezoCheck | Pore-pressure ratio, with amber and red triggers. Red raises at once and clears only after an hour of valid readings below its deadband, so sensor noise cannot make it flicker |
 | InflowEstimator | Net inflow from a 12 h least-squares mass balance |
 | Watchdog, ModeSelect | Optimizer stale for 2 h: fall back to level control |
 | HighLevelInterlock | Above 7.7 m, full pumping; resets at 7.6 m |
@@ -340,6 +345,8 @@ is finished. Build the EAE side with `eae/BUILD_GUIDE.md`.
 | `tsf/hmi_mockups.py` | draws the HMI mock-ups from reference runs |
 | `tsf/optimizer.py`, `tsf/weather.py`, `tsf/datalist.py` | forecast optimizer, weather and forecasts, the data list |
 | `tsf/opcua_link.py`, `tsf/nodes.py` | model server, EAE stand-in, compare tool, OPC UA address space |
+| `tsf/eae_wiring.py`, `tsf/eae_project.py`, `tsf/eae_app.py` | generate the native EAE blocks, their wiring and the OPC UA application |
+| `tsf/eae_network.py` | runs the generated EAE network in Python for `--eae-check` |
 | `tsf/st_runtime.py` | runs the Structured Text files so the self-test can check them |
 | `tsf/scenarios.py`, `tsf/analysis.py`, `tsf/plots.py` | scenarios and metrics, storm-capacity test, graphs |
 | `eae/` | EAE port kit: `BUILD_GUIDE.md`, `HMI_SPEC.md` + `hmi/`, `fb/*.st`, `INTERFACES.md`, `opcua_nodes.csv`, `params.csv`, `data/`, `test_vectors/` |

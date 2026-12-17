@@ -94,52 +94,21 @@ def write_interfaces(path):
 
 
 def write_nodes(path):
-    from .nodes import IN, OUT, REC, FAULT, INFO, OUT2, IN2
-    pins = {
-        "Out.SimTime": "InflowEstimator.T, Watchdog.T, ApprovalGate.T, PumpStation.T, InspectionScheduler.T",
-        "Out.L1": "TSF_WaterControl.L1 (LevelSensorCheck V1.X)", "Out.L2": "TSF_WaterControl.L2 (V2.X)",
-        "Out.PP1": "TSF_WaterControl.PP1", "Out.PP2": "TSF_WaterControl.PP2",
-        "Out.PP3": "InspectionScheduler.PP3",
-        "Out.L1_OK": "TSF_WaterControl.L1_OK (V1.QUALITY_OK)", "Out.L2_OK": "TSF_WaterControl.L2_OK (V2.QUALITY_OK)",
-        "Out.PP1_OK": "TSF_WaterControl.PP1_OK", "Out.PP2_OK": "TSF_WaterControl.PP2_OK",
-        "Out.PP3_OK": "InspectionScheduler.PP3_OK",
-        "Out.Qpump": "SafeModeEstimator.QPUMP, InflowEstimator.QPUMP", "Out.P_disch": "PumpStation.P_DISCH",
-        "Out.PGA": "InspectionScheduler.PGA", "Out.TankFrac": "MakeupValveControl.TANK",
-        "Out.CPFrac": "ContingencyPondGuard.CP_FRAC",
-        "Out.Run1": "PumpStation.RUN_FB1", "Out.Run2": "PumpStation.RUN_FB2", "Out.Run3": "PumpStation.RUN_FB3",
-        "Out.Avail1": "PumpStation.AVAIL1", "Out.Avail2": "PumpStation.AVAIL2", "Out.Avail3": "PumpStation.AVAIL3",
-        "Rec.T": "TSF_WaterControl.REC_T (-1E18 until the first recommendation; REC_VALID wired TRUE)",
-        "Rec.Q": "TSF_WaterControl.REC_Q",
-        "Rec.Emergency": "HMI display", "Rec.Infeasible": "TSF_WaterControl.REC_INFEASIBLE",
-        "Rec.P90": "HMI display (p90 peak level of the plan, m)",
-        "Rec.FcRain72": "InspectionScheduler.FC_RAIN72 (used only while FC_FRESH = Watchdog.FRESH)",
-        "In.Step": "DataReplay.STEP", "In.Rain": "DataReplay.RAIN", "In.Evap": "DataReplay.EVAP",
-        "In.Demand": "DataReplay.DEMAND", "In.Slurry": "DataReplay.SLURRY",
-        "In.Run1": "PumpStation.RUN1", "In.Run2": "PumpStation.RUN2", "In.Run3": "PumpStation.RUN3",
-        "In.Speed1": "PumpStation.SPEED1", "In.Speed2": "PumpStation.SPEED2", "In.Speed3": "PumpStation.SPEED3",
-        "In.Makeup": "MakeupValveControl.POS", "In.QSet": "PumpInterlocks.Q_OUT",
-        "In.EAELevel": "SafeModeEstimator.H", "In.EAECap": "PumpStation.CAP",
-        "In.Mode": "TSF_WaterControl.DISPLAY_MODE (AlarmPack)", "In.AlarmWord": "TSF_WaterControl.ALARMS (AlarmPack)",
-        "In.InspScore": "InspectionScheduler.SCORE", "In.InspBand": "InspectionScheduler.BAND",
-        "Out.SeepFlow": "SeepageMonitor.SEEP", "Out.Turb": "SeepageMonitor.TURB",
-        "Out.SumpFrac": "SeepageControl.SUMP", "Out.DecFlow": "DecantControl.DEC_FLOW (+ Out.Qpump -> QPUMP)",
-        "Out.DecPos": "HMI display (valve position feedback)", "Out.BeachSurvey": "DepositionControl.BEACH_SURVEY",
-        "Out.TreatFlow": "HMI display", "Out.TreatedToday": "TreatmentControl.TREATED_TODAY",
-        "Out.SpillFlow": "SpillwayMonitor.SPILL_FLOW", "Out.SumpRun1": "SeepageControl.RFB1",
-        "Out.SumpRun2": "SeepageControl.RFB2", "Out.SumpAvail1": "SeepageControl.AV1",
-        "Out.SumpAvail2": "SeepageControl.AV2", "Out.SpigFB1": "DepositionControl.SFB1",
-        "Out.SpigFB2": "DepositionControl.SFB2", "Out.SpigFB3": "DepositionControl.SFB3",
-        "Out.SpigFB4": "DepositionControl.SFB4", "Out.Phase": "HMI display (stage the model is running)",
-        "Out.SlurryOn": "HMI display",
-        "In.Phase": "DataReplay.PHASE (also LifecycleManager.PHASE_REQ)", "In.Spig1": "DepositionControl.S1",
-        "In.Spig2": "DepositionControl.S2", "In.Spig3": "DepositionControl.S3", "In.Spig4": "DepositionControl.S4",
-        "In.DecPos": "DecantControl.POS", "In.SumpRun1": "SeepageControl.P1", "In.SumpRun2": "SeepageControl.P2",
-        "In.TreatPos": "TreatmentControl.POS", "In.EAEPhase": "LifecycleManager.PHASE",
-        "In.EAEHsp": "LifecycleManager.H_SP", "In.EAEMol": "LifecycleManager.MOL", "In.EAEQff": "LifecycleManager.Q_FF",
-        "In.EAEOptOn": "LifecycleManager.OPT_ON", "In.AlarmWord2": "AlarmPack2.WORD",
-        "In.StatusWord": "SurveillanceStatus.STATUS_WORD", "In.EventCount": "EventLog.COUNT",
-        "In.EAECap": "OutflowAllocator.CAP",
-    }
+    from .nodes import IN, OUT, REC, FAULT, INFO, OUT2, IN2, RUNS
+    from .eae_wiring import SITE
+    # where TSF_Site uses each node, read from the wiring itself
+    inst = dict(SITE["instances"])
+    use = {}
+    for name, wires in SITE["wires"].items():
+        for pin, src in wires.items():
+            use.setdefault(src, []).append(f"{inst[name]} {name}.{pin}")
+    pins = {n.replace("_", ".", 1): ", ".join(u) for n, u in use.items() if n.startswith(("Out_", "Rec_"))}
+    for out, src in SITE["outputs"].items():
+        if out.startswith("In_"):
+            pins[out.replace("_", ".", 1)] = f"{inst[src.split('.')[0]]} {src}" if "." in src else src
+    pins["Out.Level"] += " (true pond level: device blocks only, the control logic uses L1 and L2)"
+    pins.update({"Out.TreatFlow": "HMI display", "Rec.Emergency": "HMI display",
+                 "Rec.P90": "HMI display (p90 peak level of the plan, m)"})
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["node id (ns = index of urn:ossara:tsf)", "type", "EAE direction", "EAE pin / use"])
@@ -150,8 +119,9 @@ def write_nodes(path):
             for name, vt in spec:
                 key = f"{folder}.{name}"
                 w.writerow([f"ns=2;s=Model.{key}", vt, direction, pins.get(key, "presenter / diagnostics")])
-        w.writerow(["ns=2;s=Model.Step", "Method", "OPCUA_CALL (object ns=2;s=Model)",
-                    "call once per scan after writing Model.In.*"])
+        for label, scn in RUNS.items():
+            w.writerow([f"ns=2;s=Model.Start_{label}", "Method", "OPCUA_CALL (object ns=2;s=Model)",
+                        f"call once when EAE starts: the model goes to the first step of {scn}"])
 
 
 def write_datalist(scn, out_dir, record=None):
@@ -165,11 +135,12 @@ def write_datalist(scn, out_dir, record=None):
     lines = [f"FUNCTION_BLOCK DataReplay",
              f"(* Data list for {name}: {n} scans of {p.dt:g} s. Generated by run_demo.py --port-kit.",
              "   REQ outputs the next row (exogenous inputs for one scan) and advances; DONE at the end.",
-             "   Send RAIN, EVAP, DEMAND, SLURRY, PHASE, STEP to the other blocks with SYMLINKMULTIVARSRC (names TSF.Rain,",
+             "   Send RAIN, EVAP, DEMAND, SLURRY, PHASE, STEP_NO to the other blocks with SYMLINKMULTIVARSRC (names TSF.Rain,",
              "   TSF.Evap, TSF.Demand, TSF.Slurry, TSF.Phase, TSF.Step) and receive them with SYMLINKMULTIVARDST.",
+             "   This single block is over EAE's 64 KB instance limit: in EAE use the split DataReplay_x of --eae-project.",
              "   PHASE: 0 operation, 1 care & maintenance, 2 closure, 3 post-closure (LifecycleManager.PHASE_REQ).",
              "   Events: INIT -> ALGORITHM INIT -> INITO;  REQ -> ALGORITHM REQ -> CNF;  RESET -> ALGORITHM RESET -> RESETO *)",
-             "VAR_OUTPUT", "    STEP : DINT;", "    RAIN : LREAL;", "    EVAP : LREAL;", "    DEMAND : LREAL;",
+             "VAR_OUTPUT", "    STEP_NO : DINT;", "    RAIN : LREAL;", "    EVAP : LREAL;", "    DEMAND : LREAL;",
              "    SLURRY : LREAL;", "    PHASE : INT;", "    DONE : BOOL;", "END_VAR",
              "VAR", f"    rain_l : ARRAY[0..{n - 1}] OF LREAL;", f"    evap_l : ARRAY[0..{n - 1}] OF LREAL;",
              f"    demand_l : ARRAY[0..{n - 1}] OF LREAL;", f"    slurry_l : ARRAY[0..{n - 1}] OF LREAL;",
@@ -184,7 +155,7 @@ def write_datalist(scn, out_dir, record=None):
         if r.get("phase", 0) != 0:
             lines.append(f"phase_l[{i}] := {int(r['phase'])};")
     lines += ["k := 0;", "END_ALGORITHM", "", "ALGORITHM REQ",
-              f"IF k < {n} THEN", "    STEP := k;", "    RAIN := rain_l[k];", "    EVAP := evap_l[k];",
+              f"IF k < {n} THEN", "    STEP_NO := k;", "    RAIN := rain_l[k];", "    EVAP := evap_l[k];",
               "    DEMAND := demand_l[k];", "    SLURRY := slurry_l[k];", "    PHASE := phase_l[k];", "    k := k + 1;",
               "END_IF;",
               f"DONE := k >= {n};", "END_ALGORITHM", "", "ALGORITHM RESET", "k := 0;", "DONE := FALSE;",

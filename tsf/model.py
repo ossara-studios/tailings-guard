@@ -7,7 +7,7 @@ One call per EAE scan:  sensors, rec = model.step(cmd, ext, eae)
         the life stage's level target and maximum operating level)
 returns the instrument readings for the next scan and the latest optimizer recommendation.
 
-The OPC UA server (opcua_link.py) exposes exactly this call as the Model.Step method, so an EAE run against
+The OPC UA server (opcua_link.py) makes exactly this call when EAE has written Model.In, so an EAE run against
 the server and an offline run give the same numbers.
 """
 from .plant import Plant, Faults
@@ -50,10 +50,18 @@ class Model:
         self.last_opt = t
 
     def step(self, cmd, ext, eae):
+        """Offline: the pumps and valves (plant.dev) run here too."""
+        return self._advance(lambda: self.plant.step(cmd, ext), ext, eae)
+
+    def step_flows(self, flow, ext, eae):
+        """Live: EAE's device blocks have run the pumps and valves; `flow` is what they did."""
+        return self._advance(lambda: self.plant.process(flow, ext), ext, eae)
+
+    def _advance(self, move, ext, eae):
         own = self.wx.ext(self.plant.t)
         if abs(own["rain_mm_h"] - ext["rain_mm_h"]) > 1e-9 or abs(own["demand"] - ext["demand"]) > 1e-9:
             self.data_mismatch += 1                 # EAE is the source of truth; this is a diagnostic only
-        self.plant.step(cmd, ext)
+        move()
         self._optimize(eae)                         # the recommendation for the next scan
         self.s = self.plant.sensors()
         return dict(self.s), self.rec

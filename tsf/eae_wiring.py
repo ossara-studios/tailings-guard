@@ -1,0 +1,192 @@
+"""Wiring of the two EAE composites (BUILD_GUIDE Steps 3, 4 and 4b) as data.
+
+Each composite: inputs (name, type, initial value), instances in scan order, the event chain, data connections
+(instance -> {input: source}) and outputs (name -> source). A source is "INSTANCE.PIN" or an input of the composite.
+An instance input that is neither wired nor a parameter is an error in eae_project.py. Reading the output of an
+instance that runs later in the chain gives the previous scan's value.
+
+The ...Device blocks at the end of TSF_Site are the pumps, valves and spigots. They run last, on this scan's commands;
+the control blocks read their feedback on the next scan. On a real site the equipment's I/O takes their place.
+"""
+from .params import P
+
+B, L, I, D, W = "BOOL", "LREAL", "INT", "DINT", "DWORD"
+SITE_PARAMS = [("CREST", L, "10.0"), ("CATCH", L, "12000000.0")]      # the two a replay changes (BUILD_GUIDE Step 6)
+
+WATER = dict(
+    name="TSF_WaterControl",
+    comment="Water control for one scan: sensors, level control, optimizer checks, approval, guards, interlocks",
+    inputs=[(n, L, None) for n in ("T", "L1", "L2", "PP1", "PP2", "QPUMP", "RAIN", "CAP", "DEMAND", "CP_FRAC",
+                                   "REC_T", "REC_Q", "H_SP", "DD_MAX", "Q_FF")]
+    + [(n, B, None) for n in ("L1_OK", "L2_OK", "PP1_OK", "PP2_OK", "REC_VALID", "REC_INFEASIBLE", "APPROVE",
+                              "REJECT", "PLANT_ON")] + SITE_PARAMS,
+    instances=[("V1", "LevelSensorCheck"), ("V2", "LevelSensorCheck"), ("LSEL", "LevelSelect"),
+               ("SAFE", "SafeModeEstimator"), ("LC", "LevelControl"), ("PIEZO", "PiezoCheck"),
+               ("INFLOW", "InflowEstimator"), ("WD", "Watchdog"), ("MODE", "ModeSelect"),
+               ("HHI", "HighLevelInterlock"), ("GBASE", "GateBase"), ("GATE", "ApprovalGate"),
+               ("CPG", "ContingencyPondGuard"), ("DDG", "DrawdownGuard"), ("PPG", "PorePressureGuard"),
+               ("RAMP", "RampLimiter"), ("PIL", "PumpInterlocks"), ("PACK", "AlarmPack")],
+    chain=["V1.REQ", "V2.REQ", "LSEL.REQ", "SAFE.REQ", "LC.REQ", "PIEZO.REQ", "INFLOW.REQ", "WD.REQ", "MODE.REQ",
+           "HHI.REQ", "GBASE.REQ", "GATE.REQ", "CPG.REQ", "DDG.REQ", "PPG.REQ", "RAMP.REQ", "PIL.REQ", "PACK.REQ"],
+    wires={
+        "V1": dict(X="L1", QUALITY_OK="L1_OK"),
+        "V2": dict(X="L2", QUALITY_OK="L2_OK"),
+        "LSEL": dict(L1="L1", L2="L2", OK1="V1.OK", OK2="V2.OK"),
+        "SAFE": dict(LEVEL_OK="LSEL.LEVEL_OK", H_MEAS="LSEL.H_MEAS", RAIN="RAIN", QPUMP="QPUMP", CATCH="CATCH"),
+        "LC": dict(H="SAFE.H", DEMAND="DEMAND", H_SP="H_SP", Q_FF="Q_FF"),
+        "PIEZO": dict(T="T", PP1="PP1", Q1_OK="PP1_OK", PP2="PP2", Q2_OK="PP2_OK"),
+        "INFLOW": dict(T="T", H="SAFE.H", QPUMP="QPUMP", LEVEL_OK="LSEL.LEVEL_OK", QIN_MODEL="SAFE.QIN_MODEL"),
+        "WD": dict(T="T", REC_T="REC_T", REC_VALID="REC_VALID", REC_Q="REC_Q"),
+        "MODE": dict(LEVEL_OK="LSEL.LEVEL_OK", FRESH="WD.FRESH", REC_Q="REC_Q", REC_INFEASIBLE="REC_INFEASIBLE",
+                     Q_LEVEL="LC.Q", DEMAND="DEMAND", CAP="CAP", T="T"),
+        "HHI": dict(H="SAFE.H", CAP="CAP", Q_IN="MODE.Q_REQ"),
+        "GBASE": dict(DEMAND="DEMAND", LQ="LC.Q", PLANT_ON="PLANT_ON"),
+        "GATE": dict(MODE="MODE.MODE", HH="HHI.HH", Q_IN="HHI.Q_OUT", DEMAND="GBASE.Q", T="T", APPROVE="APPROVE",
+                     REJECT="REJECT"),
+        "CPG": dict(Q_IN="GATE.Q_OUT", CP_FRAC="CP_FRAC", HH="HHI.HH", DEMAND="DEMAND", H="SAFE.H", CREST="CREST"),
+        "DDG": dict(Q_IN="CPG.Q_OUT", RATE="INFLOW.RATE", QIN="INFLOW.QIN", VALID="INFLOW.VALID",
+                    AMBER="PIEZO.AMBER", HH="HHI.HH", H="SAFE.H", DD_MAX="DD_MAX"),
+        "PPG": dict(Q_IN="DDG.Q_OUT", RED="PIEZO.RED", QIN="INFLOW.QIN", VALID="INFLOW.VALID", CAP="CAP"),
+        "RAMP": dict(Q_IN="PPG.Q_OUT", Q_LAST="PIL.Q_OUT", HH="HHI.HH", CAP="CAP"),
+        "PIL": dict(Q_IN="RAMP.Q_OUT", LEVEL_OK="LSEL.LEVEL_OK", H="SAFE.H", CAP="CAP"),
+        "PACK": dict(A0="LSEL.DISAGREE", A1="LSEL.L1_FAULT", A2="LSEL.L2_FAULT", A3="SAFE.LEVEL_LOST",
+                     A4="PIEZO.PP_LOST", A5="MODE.FORECAST_CAPACITY", A6="MODE.OPTIMIZER_STALE", A7="HHI.HH",
+                     A8="GATE.A_PENDING", A9="GATE.A_REJECTED", A10="CPG.CP_FULL", A11="DDG.LIMITING",
+                     A12="PIEZO.AMBER", A13="PIEZO.RED", A14="PIL.DRY_RUN", A15="WD.REC_BAD", A16="MODE.REC_LOW",
+                     MODE="MODE.MODE", HH="HHI.HH"),
+    },
+    outputs=dict(
+        Q_SP="PIL.Q_OUT", DISPLAY_MODE="PACK.DISPLAY_MODE", ALARMS="PACK.ALARM_WORD", H="SAFE.H", RU="PIEZO.RU",
+        RATE="INFLOW.RATE", QIN="INFLOW.QIN", QIN_VALID="INFLOW.VALID", PENDING="GATE.PENDING",
+        PROMPT_ACTIVE="GATE.PROMPT_ACTIVE", PROMPT_T="GATE.PROMPT_T", PROMPTS="GATE.PROMPTS",
+        APPROVALS="GATE.APPROVALS", REJECTIONS="GATE.REJECTIONS", LEVEL_OK="LSEL.LEVEL_OK",
+        L1_FAULT="LSEL.L1_FAULT", L2_FAULT="LSEL.L2_FAULT", LEVEL_LOST="SAFE.LEVEL_LOST", PP_LOST="PIEZO.PP_LOST",
+        AMBER="PIEZO.AMBER", RED="PIEZO.RED", HH="HHI.HH", FRESH="WD.FRESH"),
+)
+
+_P = P()
+_OUT_L = ("SimTime", "Level", "L1", "L2", "PP1", "PP2", "PP3", "PGA", "TankFrac", "CPFrac", "FltPumpTrip", "SeepFlow",
+          "Turb", "SumpFrac", "DecFlow", "BeachSurvey", "TreatedToday", "SpillFlow", "FltDecant")
+_OUT_B = ("FltValveClosed", "L1_OK", "L2_OK", "PP1_OK", "PP2_OK", "PP3_OK", "FltSpig1", "FltSpig2", "FltSpig3",
+          "FltSpig4", "FltSump1", "FltSump2", "RepSpigot", "RepSump", "RepDecant", "RepPiping", "RepPressure",
+          "RepSpillway")
+_HMI = ("APPROVE", "REJECT", "CONFIRM_STAGE", "CLEAR_REDUCTION", "INSPECTION_DONE", "RESET_PUMPS", "RESET_DECANT",
+        "RESET_SPIGOT", "RESET_SUMP", "RESET_SEEPAGE", "RESET_SPILLWAY", "RESET_TREND")
+
+SITE = dict(
+    name="TSF_Site",
+    comment="The whole tailings facility for one 5-minute scan. Out_x / Rec_x / In_x = OPC UA node Model.Out.x / "
+            "Model.Rec.x / Model.In.x; Data_x = data list; Hmi_x = operator buttons (one-scan pulses) and displays",
+    inputs=[("Out_" + n, L, None) for n in _OUT_L] + [("Out_" + n, B, None) for n in _OUT_B]
+    + [("Rec_T", L, "-1.0E18"), ("Rec_Q", L, None), ("Rec_Infeasible", B, None), ("Rec_FcRain72", L, None),
+       ("Data_Step", D, None), ("Data_Rain", L, None), ("Data_Evap", L, None), ("Data_Demand", L, None),
+       ("Data_Slurry", L, None), ("Data_Phase", I, None)]
+    + [("Hmi_" + n, B, None) for n in _HMI] + SITE_PARAMS,
+    instances=[("SCANIN", "ScanInputs"), ("RESETS", "RepairResets"), ("LCM", "LifecycleManager"), ("FLAGS", "ScanFlags"), ("PUMPS", "PumpStation"),
+               ("ALLOC", "OutflowAllocator"), ("TSF", "TSF_WaterControl"), ("DECANT", "DecantControl"),
+               ("MAKEUP", "MakeupValveControl"), ("DEPOSIT", "DepositionControl"), ("SUMP", "SeepageControl"),
+               ("SEEP", "SeepageMonitor"), ("SPILL", "SpillwayMonitor"), ("TREND", "TrendMonitor"),
+               ("TREAT", "TreatmentControl"), ("BASIS", "DesignBasisGuard"), ("INSP", "InspectionScheduler"),
+               ("PACK2", "AlarmPack2"), ("SURV", "SurveillanceStatus"), ("EVENTS", "EventLog"),
+               ("RECLAIM", "PumpsDevice"), ("DECVALVE", "DecantDevice"), ("SUMPPUMPS", "SumpPumpsDevice"),
+               ("SPIGOTS", "SpigotsDevice"), ("MKVALVE", "ValveDevice"), ("TRVALVE", "ValveDevice"),
+               ("TOMODEL", "ModelOutputs")],
+    chain=["RECLAIM.STATUS", "SCANIN.REQ", "RESETS.REQ", "LCM.REQ", "FLAGS.STATUS", "PUMPS.STATUS", "ALLOC.STATUS", "TSF.REQ", "ALLOC.REQ", "PUMPS.REQ",
+           "DECANT.REQ", "MAKEUP.REQ", "DEPOSIT.REQ", "SUMP.REQ", "SEEP.REQ", "SPILL.REQ", "TREND.REQ", "TREAT.REQ",
+           "BASIS.REQ", "INSP.REQ", "FLAGS.REQ", "PACK2.REQ", "SURV.REQ", "EVENTS.REQ", "RECLAIM.REQ", "DECVALVE.REQ",
+           "SUMPPUMPS.REQ", "SPIGOTS.REQ", "MKVALVE.REQ", "TRVALVE.REQ", "TOMODEL.REQ"],
+    wires={
+        "SCANIN": dict(Q_PUMPS="RECLAIM.Q", DEC_FLOW="Out_DecFlow", SEEP_WARN="SEEP.WARN", TREND_WARN="TREND.WARN"),
+        "RESETS": dict(REP_SPIGOT="Out_RepSpigot", REP_SUMP="Out_RepSump", REP_DECANT="Out_RepDecant",
+                       REP_PIPING="Out_RepPiping", REP_PRESSURE="Out_RepPressure", REP_SPILLWAY="Out_RepSpillway",
+                       HMI_SPIGOT="Hmi_RESET_SPIGOT", HMI_SUMP="Hmi_RESET_SUMP", HMI_DECANT="Hmi_RESET_DECANT",
+                       HMI_SEEPAGE="Hmi_RESET_SEEPAGE", HMI_TREND="Hmi_RESET_TREND",
+                       HMI_SPILLWAY="Hmi_RESET_SPILLWAY"),
+        "LCM": dict(T="Out_SimTime", PHASE_REQ="Data_Phase", H="TSF.H", CONFIRM="Hmi_CONFIRM_STAGE",
+                    MOL_REDUCE="SCANIN.MOL_REDUCE", CLEAR="Hmi_CLEAR_REDUCTION"),
+        "FLAGS": dict(PHASE="LCM.PHASE", BAND="INSP.BAND"),
+        "PUMPS": dict(T="Out_SimTime", Q_SP="ALLOC.Q_PUMP_SP", P_DISCH="RECLAIM.P_DISCH", RESET="Hmi_RESET_PUMPS",
+                      **{f"AVAIL{i}": f"RECLAIM.AVAIL{i}" for i in (1, 2, 3)},
+                      **{f"RUN_FB{i}": f"RECLAIM.RUN_FB{i}" for i in (1, 2, 3)}),
+        "ALLOC": dict(PUMP_CAP="PUMPS.CAP", H="TSF.H", PUMPS_ON="LCM.PUMPS_ON", DECANT_ON="LCM.DECANT_ON",
+                      PLANT_ON="LCM.PLANT_ON", DEC_FACTOR="DECANT.DEC_FACTOR", Q_REQ="TSF.Q_SP"),
+        "TSF": dict(T="Out_SimTime", L1="Out_L1", L1_OK="Out_L1_OK", L2="Out_L2", L2_OK="Out_L2_OK", PP1="Out_PP1",
+                    PP1_OK="Out_PP1_OK", PP2="Out_PP2", PP2_OK="Out_PP2_OK", QPUMP="SCANIN.Q_POND_OUT",
+                    RAIN="Data_Rain", CAP="ALLOC.CAP", DEMAND="Data_Demand", CP_FRAC="Out_CPFrac", REC_T="Rec_T",
+                    REC_VALID="=TRUE", REC_Q="Rec_Q", REC_INFEASIBLE="Rec_Infeasible", APPROVE="Hmi_APPROVE",
+                    REJECT="Hmi_REJECT", H_SP="LCM.H_SP", DD_MAX="LCM.DD_MAX", PLANT_ON="LCM.PLANT_ON",
+                    Q_FF="LCM.Q_FF", CREST="CREST", CATCH="CATCH"),
+        "DECANT": dict(Q_SP="ALLOC.Q_DEC_SP", DEC_FLOW="Out_DecFlow", H="TSF.H", RESET="RESETS.DECANT"),
+        "MAKEUP": dict(TANK="Out_TankFrac"),
+        "DEPOSIT": dict(T="Out_SimTime", ENABLE="LCM.DEPOSITION_ON", BEACH_SURVEY="Out_BeachSurvey", H="TSF.H",
+                        RESET="RESETS.SPIGOT", **{f"SFB{i}": f"SPIGOTS.FB{i}" for i in (1, 2, 3, 4)}),
+        "SUMP": dict(SUMP="Out_SumpFrac", RFB1="SUMPPUMPS.RUN_FB1", RFB2="SUMPPUMPS.RUN_FB2",
+                     AV1="SUMPPUMPS.AVAIL1", AV2="SUMPPUMPS.AVAIL2", RESET="RESETS.SUMP"),
+        "SEEP": dict(H="TSF.H", LEVEL_OK="TSF.LEVEL_OK", SEEP="Out_SeepFlow", TURB="Out_Turb",
+                     RESET="RESETS.SEEPAGE"),
+        "SPILL": dict(H="TSF.H", SPILL_FLOW="Out_SpillFlow", ENABLE="FLAGS.POST_CLOSURE",
+                      RESET="RESETS.SPILLWAY"),
+        "TREND": dict(ENABLE="LCM.TREND_ON", RU="TSF.RU", H="TSF.H", SEEP_RATIO="SEEP.RATIO", RAIN="Data_Rain",
+                      SEEP_OK="SEEP.RATIO_OK", RESET="RESETS.TREND"),
+        "TREAT": dict(ENABLE="LCM.TREAT_ON", CP_FRAC="Out_CPFrac", TREATED_TODAY="Out_TreatedToday"),
+        "BASIS": dict(H="TSF.H", MOL="LCM.MOL", LEVEL_OK="TSF.LEVEL_OK"),
+        "INSP": dict(T="Out_SimTime", RU="TSF.RU", PP3="Out_PP3", PP3_OK="Out_PP3_OK", H="TSF.H",
+                     LEVEL_OK="TSF.LEVEL_OK", L1_FAULT="TSF.L1_FAULT", L2_FAULT="TSF.L2_FAULT",
+                     PP_LOST="TSF.PP_LOST", AMBER="TSF.AMBER", HH="TSF.HH", RATE="TSF.RATE",
+                     RATE_VALID="TSF.QIN_VALID", RAIN="Data_Rain", PGA="Out_PGA", FC_RAIN72="Rec_FcRain72",
+                     FC_FRESH="TSF.FRESH", DONE="Hmi_INSPECTION_DONE", BEACH="DEPOSIT.BEACH_EST",
+                     DD_MAX="LCM.DD_MAX", SEEP_WARN="SEEP.WARN", TREND_WARN="TREND.WARN",
+                     ABOVE_MOL="BASIS.ABOVE_MOL", GREEN_S="LCM.INSP_GREEN_S"),
+        "PACK2": {f"A{i}": s for i, s in enumerate((
+            "LCM.PHASE_PENDING", "BASIS.ABOVE_MOL", "DEPOSIT.SPIGOT_BLOCKED", "DEPOSIT.BEACH_LOW", "DECANT.BLOCKED",
+            "SUMP.PUMP_FAULT", "SUMP.SUMP_HIGH", "SUMP.OVERFLOW", "SEEP.ANOMALY", "SEEP.TURB_HIGH", "SEEP.PIPING",
+            "TREND.WARN", "TREAT.PERMIT_REACHED", "SPILL.BLOCKED", "PUMPS.OVERPRESSURE", "PUMPS.PUMP_FAULT",
+            "INSP.OVERDUE", "INSP.EQ_LATCH", "FLAGS.BAND_ORANGE", "FLAGS.BAND_RED"))},
+        "SURV": dict(H="TSF.H", MOL="LCM.MOL", ABOVE_MOL="BASIS.ABOVE_MOL", AMBER="TSF.AMBER", RED="TSF.RED",
+                     TREND_WARN="TREND.WARN", SUMP_HIGH="SUMP.SUMP_HIGH", TURB_HIGH="SEEP.TURB_HIGH",
+                     SEEP_ANOMALY="SEEP.ANOMALY", SUMP_OVERFLOW="SUMP.OVERFLOW", BEACH="DEPOSIT.BEACH_EST",
+                     PUMP_FAULT="PUMPS.PUMP_FAULT", OVERPRESSURE="PUMPS.OVERPRESSURE",
+                     SPIGOT_BLOCKED="DEPOSIT.SPIGOT_BLOCKED", DECANT_BLOCKED="DECANT.BLOCKED",
+                     SUMP_PUMP_FAULT="SUMP.PUMP_FAULT", SPILL_BLOCKED="SPILL.BLOCKED", L1_FAULT="TSF.L1_FAULT",
+                     L2_FAULT="TSF.L2_FAULT", LEVEL_LOST="TSF.LEVEL_LOST", PP_LOST="TSF.PP_LOST",
+                     INSP_BAND="INSP.BAND"),
+        "EVENTS": dict(T="Out_SimTime", WORD1="TSF.ALARMS", WORD2="PACK2.ALARM_WORD"),
+        "RECLAIM": dict(PHASE="Data_Phase", H="Out_Level", TRIP="Out_FltPumpTrip", VALVE_CLOSED="Out_FltValveClosed",
+                        **{f"RUN{i}": f"PUMPS.RUN{i}" for i in (1, 2, 3)},
+                        **{f"SPEED{i}": f"PUMPS.SPEED{i}" for i in (1, 2, 3)}),
+        "DECVALVE": dict(POS="DECANT.POS", H="Out_Level", BLOCKED="Out_FltDecant"),
+        "SUMPPUMPS": dict(P1="SUMP.P1", P2="SUMP.P2", FAIL1="Out_FltSump1", FAIL2="Out_FltSump2"),
+        "SPIGOTS": dict(SLURRY="Data_Slurry", **{f"S{i}": f"DEPOSIT.S{i}" for i in (1, 2, 3, 4)},
+                        **{f"BLOCKED{i}": f"Out_FltSpig{i}" for i in (1, 2, 3, 4)}),
+        "MKVALVE": dict(POS="MAKEUP.POS", Q_MAX=f"={_P.makeup_max!r}"),
+        "TRVALVE": dict(POS="TREAT.POS", Q_MAX=f"={_P.treat_cap!r}"),
+        "TOMODEL": dict(STEP_NO="Data_Step", RAIN="Data_Rain", EVAP="Data_Evap", DEMAND="Data_Demand",
+                        SLURRY="Data_Slurry", PHASE_REQ="Data_Phase", MODE="TSF.DISPLAY_MODE", ALARMS="TSF.ALARMS",
+                        BAND="INSP.BAND", PHASE="LCM.PHASE", ALARMS2="PACK2.ALARM_WORD",
+                        STATUS_WORD="SURV.STATUS_WORD", EVENTS="EVENTS.COUNT"),
+    },
+    outputs=dict(
+        # OPCUA_WRITE #1, in node order
+        In_Step="TOMODEL.R_STEP", In_Rain="TOMODEL.R_RAIN", In_Evap="TOMODEL.R_EVAP", In_Demand="TOMODEL.R_DEMAND",
+        In_Slurry="TOMODEL.R_SLURRY", In_Run1="RECLAIM.RUN_FB1", In_Run2="RECLAIM.RUN_FB2",
+        In_Run3="RECLAIM.RUN_FB3", In_QPump="RECLAIM.Q", In_PDisch="RECLAIM.P_DISCH", In_QMakeup="MKVALVE.Q",
+        In_QSet="TSF.Q_SP", In_EAELevel="TSF.H", In_EAECap="ALLOC.CAP", In_Mode="TOMODEL.R_MODE",
+        In_AlarmWord="TOMODEL.R_ALARMS", In_InspScore="INSP.SCORE", In_InspBand="TOMODEL.R_BAND",
+        # OPCUA_WRITE #2, in node order
+        In_Phase="TOMODEL.R_PHASE_REQ", In_Spig1="SPIGOTS.OPEN1", In_Spig2="SPIGOTS.OPEN2",
+        In_Spig3="SPIGOTS.OPEN3", In_Spig4="SPIGOTS.OPEN4", In_DecPos="DECVALVE.POS_FB", In_QDec="DECVALVE.Q",
+        In_SumpRun1="SUMPPUMPS.RUN_FB1", In_SumpRun2="SUMPPUMPS.RUN_FB2", In_QSump="SUMPPUMPS.Q", In_QTreat="TRVALVE.Q",
+        In_EAEPhase="TOMODEL.R_PHASE", In_EAEHsp="LCM.H_SP", In_EAEMol="LCM.MOL",
+        In_EAEQff="LCM.Q_FF", In_EAEOptOn="LCM.OPT_ON", In_AlarmWord2="TOMODEL.R_ALARMS2",
+        In_StatusWord="TOMODEL.R_STATUS", In_EventCount="TOMODEL.R_EVENTS",
+        # operator prompts and displays
+        Hmi_PROMPT_ACTIVE="TSF.PROMPT_ACTIVE", Hmi_PENDING="TSF.PENDING", Hmi_PROMPT_T="TSF.PROMPT_T",
+        Hmi_APPROVALS="TSF.APPROVALS",
+        Hmi_STAGE_PENDING="LCM.PHASE_PENDING", Hmi_STAGE_PROMPT_T="LCM.PROMPT_T",
+        Hmi_OVERPRESSURE="PUMPS.OVERPRESSURE", Hmi_OVERPRESSURE_T="PUMPS.OVP_T", Hmi_INSP_DUE="INSP.DUE",
+        Hmi_INSP_DUE_T="INSP.DUE_T", Hmi_INSP_DUE_SET_T="INSP.DUE_SET_T", Hmi_INSP_OVERDUE="INSP.OVERDUE",
+        Hmi_STATUS="SURV.ST_OVERALL", Hmi_MARGIN="BASIS.MARGIN", Hmi_RU="TSF.RU", Hmi_BEACH="DEPOSIT.BEACH_EST",
+        Hmi_RED="TSF.RED", Hmi_AMBER="TSF.AMBER", Hmi_HH="TSF.HH", Hmi_LEVEL_LOST="TSF.LEVEL_LOST",
+        Hmi_AVAIL1="RECLAIM.AVAIL1", Hmi_AVAIL2="RECLAIM.AVAIL2", Hmi_AVAIL3="RECLAIM.AVAIL3",
+        Hmi_PUMP_FAULT="PUMPS.PUMP_FAULT", Hmi_MAKEUP_POS="MKVALVE.POS_FB"),
+)

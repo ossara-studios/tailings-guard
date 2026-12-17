@@ -1,93 +1,85 @@
 node id (ns = index of urn:ossara:tsf),type,EAE direction,EAE pin / use
-ns=2;s=Model.Out.SimTime,Double,OPCUA_READ #1,"InflowEstimator.T, Watchdog.T, ApprovalGate.T, PumpStation.T, InspectionScheduler.T"
-ns=2;s=Model.Out.L1,Double,OPCUA_READ #1,TSF_WaterControl.L1 (LevelSensorCheck V1.X)
-ns=2;s=Model.Out.L2,Double,OPCUA_READ #1,TSF_WaterControl.L2 (V2.X)
-ns=2;s=Model.Out.PP1,Double,OPCUA_READ #1,TSF_WaterControl.PP1
-ns=2;s=Model.Out.PP2,Double,OPCUA_READ #1,TSF_WaterControl.PP2
-ns=2;s=Model.Out.PP3,Double,OPCUA_READ #1,InspectionScheduler.PP3
-ns=2;s=Model.Out.Qpump,Double,OPCUA_READ #1,"SafeModeEstimator.QPUMP, InflowEstimator.QPUMP"
-ns=2;s=Model.Out.P_disch,Double,OPCUA_READ #1,PumpStation.P_DISCH
-ns=2;s=Model.Out.PGA,Double,OPCUA_READ #1,InspectionScheduler.PGA
-ns=2;s=Model.Out.TankFrac,Double,OPCUA_READ #1,MakeupValveControl.TANK
-ns=2;s=Model.Out.CPFrac,Double,OPCUA_READ #1,ContingencyPondGuard.CP_FRAC
-ns=2;s=Model.Out.L1_OK,Boolean,OPCUA_READ #1,TSF_WaterControl.L1_OK (V1.QUALITY_OK)
-ns=2;s=Model.Out.L2_OK,Boolean,OPCUA_READ #1,TSF_WaterControl.L2_OK (V2.QUALITY_OK)
-ns=2;s=Model.Out.PP1_OK,Boolean,OPCUA_READ #1,TSF_WaterControl.PP1_OK
-ns=2;s=Model.Out.PP2_OK,Boolean,OPCUA_READ #1,TSF_WaterControl.PP2_OK
-ns=2;s=Model.Out.PP3_OK,Boolean,OPCUA_READ #1,InspectionScheduler.PP3_OK
-ns=2;s=Model.Out.Run1,Boolean,OPCUA_READ #1,PumpStation.RUN_FB1
-ns=2;s=Model.Out.Run2,Boolean,OPCUA_READ #1,PumpStation.RUN_FB2
-ns=2;s=Model.Out.Run3,Boolean,OPCUA_READ #1,PumpStation.RUN_FB3
-ns=2;s=Model.Out.Avail1,Boolean,OPCUA_READ #1,PumpStation.AVAIL1
-ns=2;s=Model.Out.Avail2,Boolean,OPCUA_READ #1,PumpStation.AVAIL2
-ns=2;s=Model.Out.Avail3,Boolean,OPCUA_READ #1,PumpStation.AVAIL3
-ns=2;s=Model.Rec.T,Double,OPCUA_READ #1,TSF_WaterControl.REC_T (-1E18 until the first recommendation; REC_VALID wired TRUE)
-ns=2;s=Model.Rec.Q,Double,OPCUA_READ #1,TSF_WaterControl.REC_Q
+ns=2;s=Model.Out.SimTime,Double,OPCUA_READ #1,"LifecycleManager LCM.T, PumpStation PUMPS.T, TSF_WaterControl TSF.T, DepositionControl DEPOSIT.T, InspectionScheduler INSP.T, EventLog EVENTS.T"
+ns=2;s=Model.Out.Level,Double,OPCUA_READ #1,"PumpsDevice RECLAIM.H, DecantDevice DECVALVE.H (true pond level: device blocks only, the control logic uses L1 and L2)"
+ns=2;s=Model.Out.L1,Double,OPCUA_READ #1,TSF_WaterControl TSF.L1
+ns=2;s=Model.Out.L2,Double,OPCUA_READ #1,TSF_WaterControl TSF.L2
+ns=2;s=Model.Out.PP1,Double,OPCUA_READ #1,TSF_WaterControl TSF.PP1
+ns=2;s=Model.Out.PP2,Double,OPCUA_READ #1,TSF_WaterControl TSF.PP2
+ns=2;s=Model.Out.PP3,Double,OPCUA_READ #1,InspectionScheduler INSP.PP3
+ns=2;s=Model.Out.PGA,Double,OPCUA_READ #1,InspectionScheduler INSP.PGA
+ns=2;s=Model.Out.TankFrac,Double,OPCUA_READ #1,MakeupValveControl MAKEUP.TANK
+ns=2;s=Model.Out.CPFrac,Double,OPCUA_READ #1,"TSF_WaterControl TSF.CP_FRAC, TreatmentControl TREAT.CP_FRAC"
+ns=2;s=Model.Out.FltPumpTrip,Double,OPCUA_READ #1,PumpsDevice RECLAIM.TRIP
+ns=2;s=Model.Out.FltValveClosed,Boolean,OPCUA_READ #1,PumpsDevice RECLAIM.VALVE_CLOSED
+ns=2;s=Model.Out.L1_OK,Boolean,OPCUA_READ #1,TSF_WaterControl TSF.L1_OK
+ns=2;s=Model.Out.L2_OK,Boolean,OPCUA_READ #1,TSF_WaterControl TSF.L2_OK
+ns=2;s=Model.Out.PP1_OK,Boolean,OPCUA_READ #1,TSF_WaterControl TSF.PP1_OK
+ns=2;s=Model.Out.PP2_OK,Boolean,OPCUA_READ #1,TSF_WaterControl TSF.PP2_OK
+ns=2;s=Model.Out.PP3_OK,Boolean,OPCUA_READ #1,InspectionScheduler INSP.PP3_OK
+ns=2;s=Model.Rec.T,Double,OPCUA_READ #1,TSF_WaterControl TSF.REC_T
+ns=2;s=Model.Rec.Q,Double,OPCUA_READ #1,TSF_WaterControl TSF.REC_Q
 ns=2;s=Model.Rec.Emergency,Boolean,OPCUA_READ #1,HMI display
-ns=2;s=Model.Rec.Infeasible,Boolean,OPCUA_READ #1,TSF_WaterControl.REC_INFEASIBLE
+ns=2;s=Model.Rec.Infeasible,Boolean,OPCUA_READ #1,TSF_WaterControl TSF.REC_INFEASIBLE
 ns=2;s=Model.Rec.P90,Double,OPCUA_READ #1,"HMI display (p90 peak level of the plan, m)"
-ns=2;s=Model.Rec.FcRain72,Double,OPCUA_READ #1,InspectionScheduler.FC_RAIN72 (used only while FC_FRESH = Watchdog.FRESH)
-ns=2;s=Model.Out.SeepFlow,Double,OPCUA_READ #2,SeepageMonitor.SEEP
-ns=2;s=Model.Out.Turb,Double,OPCUA_READ #2,SeepageMonitor.TURB
-ns=2;s=Model.Out.SumpFrac,Double,OPCUA_READ #2,SeepageControl.SUMP
-ns=2;s=Model.Out.DecFlow,Double,OPCUA_READ #2,DecantControl.DEC_FLOW (+ Out.Qpump -> QPUMP)
-ns=2;s=Model.Out.DecPos,Double,OPCUA_READ #2,HMI display (valve position feedback)
-ns=2;s=Model.Out.BeachSurvey,Double,OPCUA_READ #2,DepositionControl.BEACH_SURVEY
+ns=2;s=Model.Rec.FcRain72,Double,OPCUA_READ #1,InspectionScheduler INSP.FC_RAIN72
+ns=2;s=Model.Out.SeepFlow,Double,OPCUA_READ #2,SeepageMonitor SEEP.SEEP
+ns=2;s=Model.Out.Turb,Double,OPCUA_READ #2,SeepageMonitor SEEP.TURB
+ns=2;s=Model.Out.SumpFrac,Double,OPCUA_READ #2,SeepageControl SUMP.SUMP
+ns=2;s=Model.Out.DecFlow,Double,OPCUA_READ #2,"ScanInputs SCANIN.DEC_FLOW, DecantControl DECANT.DEC_FLOW"
+ns=2;s=Model.Out.BeachSurvey,Double,OPCUA_READ #2,DepositionControl DEPOSIT.BEACH_SURVEY
 ns=2;s=Model.Out.TreatFlow,Double,OPCUA_READ #2,HMI display
-ns=2;s=Model.Out.TreatedToday,Double,OPCUA_READ #2,TreatmentControl.TREATED_TODAY
-ns=2;s=Model.Out.SpillFlow,Double,OPCUA_READ #2,SpillwayMonitor.SPILL_FLOW
-ns=2;s=Model.Out.SumpRun1,Boolean,OPCUA_READ #2,SeepageControl.RFB1
-ns=2;s=Model.Out.SumpRun2,Boolean,OPCUA_READ #2,SeepageControl.RFB2
-ns=2;s=Model.Out.SumpAvail1,Boolean,OPCUA_READ #2,SeepageControl.AV1
-ns=2;s=Model.Out.SumpAvail2,Boolean,OPCUA_READ #2,SeepageControl.AV2
-ns=2;s=Model.Out.SpigFB1,Boolean,OPCUA_READ #2,DepositionControl.SFB1
-ns=2;s=Model.Out.SpigFB2,Boolean,OPCUA_READ #2,DepositionControl.SFB2
-ns=2;s=Model.Out.SpigFB3,Boolean,OPCUA_READ #2,DepositionControl.SFB3
-ns=2;s=Model.Out.SpigFB4,Boolean,OPCUA_READ #2,DepositionControl.SFB4
-ns=2;s=Model.Out.Phase,Double,OPCUA_READ #2,HMI display (stage the model is running)
-ns=2;s=Model.Out.SlurryOn,Boolean,OPCUA_READ #2,HMI display
-ns=2;s=Model.Out.RepSpigot,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.Out.RepSump,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.Out.RepDecant,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.Out.RepPiping,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.Out.RepPressure,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.Out.RepSpillway,Boolean,OPCUA_READ #2,presenter / diagnostics
-ns=2;s=Model.In.Step,Double,OPCUA_WRITE #1,DataReplay.STEP
-ns=2;s=Model.In.Rain,Double,OPCUA_WRITE #1,DataReplay.RAIN
-ns=2;s=Model.In.Evap,Double,OPCUA_WRITE #1,DataReplay.EVAP
-ns=2;s=Model.In.Demand,Double,OPCUA_WRITE #1,DataReplay.DEMAND
-ns=2;s=Model.In.Slurry,Double,OPCUA_WRITE #1,DataReplay.SLURRY
-ns=2;s=Model.In.Run1,Boolean,OPCUA_WRITE #1,PumpStation.RUN1
-ns=2;s=Model.In.Run2,Boolean,OPCUA_WRITE #1,PumpStation.RUN2
-ns=2;s=Model.In.Run3,Boolean,OPCUA_WRITE #1,PumpStation.RUN3
-ns=2;s=Model.In.Speed1,Double,OPCUA_WRITE #1,PumpStation.SPEED1
-ns=2;s=Model.In.Speed2,Double,OPCUA_WRITE #1,PumpStation.SPEED2
-ns=2;s=Model.In.Speed3,Double,OPCUA_WRITE #1,PumpStation.SPEED3
-ns=2;s=Model.In.Makeup,Double,OPCUA_WRITE #1,MakeupValveControl.POS
-ns=2;s=Model.In.QSet,Double,OPCUA_WRITE #1,PumpInterlocks.Q_OUT
-ns=2;s=Model.In.EAELevel,Double,OPCUA_WRITE #1,SafeModeEstimator.H
-ns=2;s=Model.In.EAECap,Double,OPCUA_WRITE #1,OutflowAllocator.CAP
-ns=2;s=Model.In.Mode,Double,OPCUA_WRITE #1,TSF_WaterControl.DISPLAY_MODE (AlarmPack)
-ns=2;s=Model.In.AlarmWord,Double,OPCUA_WRITE #1,TSF_WaterControl.ALARMS (AlarmPack)
-ns=2;s=Model.In.InspScore,Double,OPCUA_WRITE #1,InspectionScheduler.SCORE
-ns=2;s=Model.In.InspBand,Double,OPCUA_WRITE #1,InspectionScheduler.BAND
-ns=2;s=Model.In.Phase,Double,OPCUA_WRITE #2,DataReplay.PHASE (also LifecycleManager.PHASE_REQ)
-ns=2;s=Model.In.Spig1,Boolean,OPCUA_WRITE #2,DepositionControl.S1
-ns=2;s=Model.In.Spig2,Boolean,OPCUA_WRITE #2,DepositionControl.S2
-ns=2;s=Model.In.Spig3,Boolean,OPCUA_WRITE #2,DepositionControl.S3
-ns=2;s=Model.In.Spig4,Boolean,OPCUA_WRITE #2,DepositionControl.S4
-ns=2;s=Model.In.DecPos,Double,OPCUA_WRITE #2,DecantControl.POS
-ns=2;s=Model.In.SumpRun1,Boolean,OPCUA_WRITE #2,SeepageControl.P1
-ns=2;s=Model.In.SumpRun2,Boolean,OPCUA_WRITE #2,SeepageControl.P2
-ns=2;s=Model.In.TreatPos,Double,OPCUA_WRITE #2,TreatmentControl.POS
-ns=2;s=Model.In.EAEPhase,Double,OPCUA_WRITE #2,LifecycleManager.PHASE
-ns=2;s=Model.In.EAEHsp,Double,OPCUA_WRITE #2,LifecycleManager.H_SP
-ns=2;s=Model.In.EAEMol,Double,OPCUA_WRITE #2,LifecycleManager.MOL
-ns=2;s=Model.In.EAEQff,Double,OPCUA_WRITE #2,LifecycleManager.Q_FF
-ns=2;s=Model.In.EAEOptOn,Boolean,OPCUA_WRITE #2,LifecycleManager.OPT_ON
-ns=2;s=Model.In.AlarmWord2,Double,OPCUA_WRITE #2,AlarmPack2.WORD
-ns=2;s=Model.In.StatusWord,Double,OPCUA_WRITE #2,SurveillanceStatus.STATUS_WORD
-ns=2;s=Model.In.EventCount,Double,OPCUA_WRITE #2,EventLog.COUNT
+ns=2;s=Model.Out.TreatedToday,Double,OPCUA_READ #2,TreatmentControl TREAT.TREATED_TODAY
+ns=2;s=Model.Out.SpillFlow,Double,OPCUA_READ #2,SpillwayMonitor SPILL.SPILL_FLOW
+ns=2;s=Model.Out.FltDecant,Double,OPCUA_READ #2,DecantDevice DECVALVE.BLOCKED
+ns=2;s=Model.Out.FltSpig1,Boolean,OPCUA_READ #2,SpigotsDevice SPIGOTS.BLOCKED1
+ns=2;s=Model.Out.FltSpig2,Boolean,OPCUA_READ #2,SpigotsDevice SPIGOTS.BLOCKED2
+ns=2;s=Model.Out.FltSpig3,Boolean,OPCUA_READ #2,SpigotsDevice SPIGOTS.BLOCKED3
+ns=2;s=Model.Out.FltSpig4,Boolean,OPCUA_READ #2,SpigotsDevice SPIGOTS.BLOCKED4
+ns=2;s=Model.Out.FltSump1,Boolean,OPCUA_READ #2,SumpPumpsDevice SUMPPUMPS.FAIL1
+ns=2;s=Model.Out.FltSump2,Boolean,OPCUA_READ #2,SumpPumpsDevice SUMPPUMPS.FAIL2
+ns=2;s=Model.Out.RepSpigot,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_SPIGOT
+ns=2;s=Model.Out.RepSump,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_SUMP
+ns=2;s=Model.Out.RepDecant,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_DECANT
+ns=2;s=Model.Out.RepPiping,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_PIPING
+ns=2;s=Model.Out.RepPressure,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_PRESSURE
+ns=2;s=Model.Out.RepSpillway,Boolean,OPCUA_READ #2,RepairResets RESETS.REP_SPILLWAY
+ns=2;s=Model.In.Step,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_STEP
+ns=2;s=Model.In.Rain,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_RAIN
+ns=2;s=Model.In.Evap,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_EVAP
+ns=2;s=Model.In.Demand,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_DEMAND
+ns=2;s=Model.In.Slurry,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_SLURRY
+ns=2;s=Model.In.Run1,Boolean,OPCUA_WRITE #1,PumpsDevice RECLAIM.RUN_FB1
+ns=2;s=Model.In.Run2,Boolean,OPCUA_WRITE #1,PumpsDevice RECLAIM.RUN_FB2
+ns=2;s=Model.In.Run3,Boolean,OPCUA_WRITE #1,PumpsDevice RECLAIM.RUN_FB3
+ns=2;s=Model.In.QPump,Double,OPCUA_WRITE #1,PumpsDevice RECLAIM.Q
+ns=2;s=Model.In.PDisch,Double,OPCUA_WRITE #1,PumpsDevice RECLAIM.P_DISCH
+ns=2;s=Model.In.QMakeup,Double,OPCUA_WRITE #1,ValveDevice MKVALVE.Q
+ns=2;s=Model.In.QSet,Double,OPCUA_WRITE #1,TSF_WaterControl TSF.Q_SP
+ns=2;s=Model.In.EAELevel,Double,OPCUA_WRITE #1,TSF_WaterControl TSF.H
+ns=2;s=Model.In.EAECap,Double,OPCUA_WRITE #1,OutflowAllocator ALLOC.CAP
+ns=2;s=Model.In.Mode,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_MODE
+ns=2;s=Model.In.AlarmWord,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_ALARMS
+ns=2;s=Model.In.InspScore,Double,OPCUA_WRITE #1,InspectionScheduler INSP.SCORE
+ns=2;s=Model.In.InspBand,Double,OPCUA_WRITE #1,ModelOutputs TOMODEL.R_BAND
+ns=2;s=Model.In.Phase,Double,OPCUA_WRITE #2,ModelOutputs TOMODEL.R_PHASE_REQ
+ns=2;s=Model.In.Spig1,Boolean,OPCUA_WRITE #2,SpigotsDevice SPIGOTS.OPEN1
+ns=2;s=Model.In.Spig2,Boolean,OPCUA_WRITE #2,SpigotsDevice SPIGOTS.OPEN2
+ns=2;s=Model.In.Spig3,Boolean,OPCUA_WRITE #2,SpigotsDevice SPIGOTS.OPEN3
+ns=2;s=Model.In.Spig4,Boolean,OPCUA_WRITE #2,SpigotsDevice SPIGOTS.OPEN4
+ns=2;s=Model.In.DecPos,Double,OPCUA_WRITE #2,DecantDevice DECVALVE.POS_FB
+ns=2;s=Model.In.QDec,Double,OPCUA_WRITE #2,DecantDevice DECVALVE.Q
+ns=2;s=Model.In.SumpRun1,Boolean,OPCUA_WRITE #2,SumpPumpsDevice SUMPPUMPS.RUN_FB1
+ns=2;s=Model.In.SumpRun2,Boolean,OPCUA_WRITE #2,SumpPumpsDevice SUMPPUMPS.RUN_FB2
+ns=2;s=Model.In.QSump,Double,OPCUA_WRITE #2,SumpPumpsDevice SUMPPUMPS.Q
+ns=2;s=Model.In.QTreat,Double,OPCUA_WRITE #2,ValveDevice TRVALVE.Q
+ns=2;s=Model.In.EAEPhase,Double,OPCUA_WRITE #2,ModelOutputs TOMODEL.R_PHASE
+ns=2;s=Model.In.EAEHsp,Double,OPCUA_WRITE #2,LifecycleManager LCM.H_SP
+ns=2;s=Model.In.EAEMol,Double,OPCUA_WRITE #2,LifecycleManager LCM.MOL
+ns=2;s=Model.In.EAEQff,Double,OPCUA_WRITE #2,LifecycleManager LCM.Q_FF
+ns=2;s=Model.In.EAEOptOn,Boolean,OPCUA_WRITE #2,LifecycleManager LCM.OPT_ON
+ns=2;s=Model.In.AlarmWord2,Double,OPCUA_WRITE #2,ModelOutputs TOMODEL.R_ALARMS2
+ns=2;s=Model.In.StatusWord,Double,OPCUA_WRITE #2,ModelOutputs TOMODEL.R_STATUS
+ns=2;s=Model.In.EventCount,Double,OPCUA_WRITE #2,ModelOutputs TOMODEL.R_EVENTS
 ns=2;s=Model.Fault.PumpTrip,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
 ns=2;s=Model.Fault.L1Freeze,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
 ns=2;s=Model.Fault.LevelsLost,Boolean,OPCUA_WRITE (HMI buttons),presenter / diagnostics
@@ -104,4 +96,13 @@ ns=2;s=Model.Fault.CrewRepair,Boolean,OPCUA_WRITE (HMI buttons),presenter / diag
 ns=2;s=Model.Info.Scenario,String,OPCUA_READ (diagnostics),presenter / diagnostics
 ns=2;s=Model.Info.Steps,Double,OPCUA_READ (diagnostics),presenter / diagnostics
 ns=2;s=Model.Info.DataMismatch,Double,OPCUA_READ (diagnostics),presenter / diagnostics
-ns=2;s=Model.Step,Method,OPCUA_CALL (object ns=2;s=Model),call once per scan after writing Model.In.*
+ns=2;s=Model.Start_S2,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of S2_extreme_storm
+ns=2;s=Model.Start_T_PHASE,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of T_PHASE
+ns=2;s=Model.Start_Z1,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of Z1_sino_metals_2025
+ns=2;s=Model.Start_B1,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of B1_brumadinho_2018
+ns=2;s=Model.Start_C1,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of C1_chinchorro_2024
+ns=2;s=Model.Start_S2_DEMO,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of S2_demo
+ns=2;s=Model.Start_T_PHASE_DEMO,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of T_PHASE_demo
+ns=2;s=Model.Start_Z1_DEMO,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of Z1_demo
+ns=2;s=Model.Start_B1_DEMO,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of B1_demo
+ns=2;s=Model.Start_C1_DEMO,Method,OPCUA_CALL (object ns=2;s=Model),call once when EAE starts: the model goes to the first step of C1_demo

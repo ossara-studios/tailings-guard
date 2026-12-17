@@ -140,15 +140,18 @@ class LevelControl:
 
 
 class PiezoCheck:
-    """SensorValidation for the two piezometers and the amber/red pore-pressure triggers (with deadband)."""
+    """SensorValidation for the two piezometers and the amber/red pore-pressure triggers (with deadband). Red raises at
+    once, and clears only after RU_RED_OFF_DELAY_S of valid readings below its deadband: near the trigger, sensor noise is
+    wider than the deadband and would make the alarm flicker."""
 
     def __init__(self, p: P):
         self.p = p
-        self.PP1 = self.PP2 = 0.0
+        self.T = self.PP1 = self.PP2 = 0.0
         self.Q1_OK = self.Q2_OK = True                        # inputs
         self.RU, self.PP_LOST, self.AMBER, self.RED = 0.0, False, False, False      # outputs
         self.ru_last = 0.0
         self.amber = self.red = False
+        self.below, self.below_t = False, 0.0                # red: timing a possible all-clear
 
     def run(self):
         p = self.p
@@ -166,7 +169,15 @@ class PiezoCheck:
             self.PP_LOST = True
         self.ru_last = ru
         self.amber = ru > (p.ru_amber - p.ru_hyst if self.amber else p.ru_amber)
-        self.red = ru > (p.ru_red - p.ru_hyst if self.red else p.ru_red)
+        if ru > p.ru_red:
+            self.red = True
+        if self.red and not self.PP_LOST and ru <= p.ru_red - p.ru_hyst:
+            if not self.below:
+                self.below, self.below_t = True, self.T
+            if self.T - self.below_t >= p.ru_red_off_delay_s:
+                self.red = self.below = False
+        else:
+            self.below = False
         self.RU, self.AMBER, self.RED = ru, self.amber, self.red
 
 
@@ -495,7 +506,7 @@ class TSF_WaterControl:
         h = safe.H
         lc.H, lc.DEMAND, lc.H_SP, lc.Q_FF = h, self.DEMAND, self.H_SP, self.Q_FF
         lc.run()
-        pz.PP1, pz.Q1_OK, pz.PP2, pz.Q2_OK = self.PP1, self.PP1_OK, self.PP2, self.PP2_OK
+        pz.T, pz.PP1, pz.Q1_OK, pz.PP2, pz.Q2_OK = self.T, self.PP1, self.PP1_OK, self.PP2, self.PP2_OK
         pz.run()
         inf.T, inf.H, inf.QPUMP, inf.LEVEL_OK, inf.QIN_MODEL = self.T, h, self.QPUMP, sel.LEVEL_OK, safe.QIN_MODEL
         inf.run()
@@ -1370,19 +1381,19 @@ class EventLog:
 
 
 class AlarmPack2:
-    """Second alarm DWORD (ALARM2_BITS): inputs A0..A19, output WORD."""
+    """Second alarm DWORD (ALARM2_BITS): inputs A0..A19, output ALARM_WORD."""
 
     def __init__(self, p: P):
         for i in range(len(ALARM2_BITS)):
             setattr(self, "A%d" % i, False)
-        self.WORD = 0
+        self.ALARM_WORD = 0
 
     def run(self):
         w = 0
         for i in range(len(ALARM2_BITS)):
             if getattr(self, "A%d" % i):
                 w += 1 << i
-        self.WORD = w
+        self.ALARM_WORD = w
 
 
 def pack(flags):

@@ -80,7 +80,7 @@ class Site:
         return self.station.CAP if self.manual else self.alloc.CAP
 
     def optimizer_inputs(self):
-        """What EAE passes to the IT layer with Model.Step."""
+        """What EAE passes to the IT layer on every step."""
         d = dict(level=self.h_last, cap=self.cap, phase=self.phase)
         if not self.manual:
             d.update(h_sp=self.lcm.H_SP, mol=self.lcm.MOL, q_ff=self.lcm.Q_FF, opt_on=self.lcm.OPT_ON,
@@ -221,7 +221,7 @@ class Site:
         for i, x in enumerate(flags2):
             setattr(ap, "A%d" % i, bool(x))
         ap.run()
-        self.word2 = ap.WORD
+        self.word2 = ap.ALARM_WORD
         sv = self.surv
         sv.H, sv.MOL, sv.ABOVE_MOL, sv.AMBER, sv.RED, sv.TREND_WARN = f.H, m.MOL, db.ABOVE_MOL, f.piezo.AMBER, f.piezo.RED, tr.WARN
         sv.SUMP_HIGH, sv.TURB_HIGH, sv.SEEP_ANOMALY, sv.SUMP_OVERFLOW = sc.SUMP_HIGH, sm.TURB_HIGH, sm.ANOMALY, sc.OVERFLOW
