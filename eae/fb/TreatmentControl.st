@@ -9,7 +9,7 @@ VAR_INPUT
     TREATED_TODAY : LREAL;      (* m3 discharged since midnight (treatment plant totaliser) *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     TREAT_CAP : LREAL := 0.4;
     PERMIT_M3_DAY : LREAL := 30000.0;
     CP_CAP : LREAL := 1000000.0;
@@ -29,7 +29,7 @@ PERMIT_REACHED := ENABLE AND (remaining <= 0.0);
 IF NOT ENABLE OR (remaining <= 0.0) OR (CP_FRAC < 0.00001) THEN
     POS := 0.0;
 ELSE
-    rate := MIN(TREAT_CAP, remaining / DT, CP_FRAC * CP_CAP / 3600.0);
+    rate := MIN(TREAT_CAP, remaining / DT_S, CP_FRAC * CP_CAP / 3600.0);
     POS := rate / TREAT_CAP;
 END_IF;
 END_ALGORITHM

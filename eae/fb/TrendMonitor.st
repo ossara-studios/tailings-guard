@@ -15,7 +15,7 @@ VAR_INPUT
     RESET : BOOL;
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     KP : LREAL := 0.55;
     PP_REF : LREAL := 43.164;
     TAU_PP_H : LREAL := 36.0;
@@ -62,8 +62,8 @@ IF NOT lag_init THEN
     pp_exp := 9.81 * KP * H;
     lag_init := TRUE;
 END_IF;
-r_mem := r_mem + ((0.0 - r_mem) * DT / (TAU_INF_H * 3600.0) + RAIN * DT / 3600.0);
-pp_exp := pp_exp + (9.81 * KP * H + K_INF * r_mem - pp_exp) * DT / (TAU_PP_H * 3600.0);
+r_mem := r_mem + ((0.0 - r_mem) * DT_S / (TAU_INF_H * 3600.0) + RAIN * DT_S / 3600.0);
+pp_exp := pp_exp + (9.81 * KP * H + K_INF * r_mem - pp_exp) * DT_S / (TAU_PP_H * 3600.0);
 IF NOT ENABLE OR RESET THEN
     count := 0;
     head := 0;
@@ -74,7 +74,7 @@ IF NOT ENABLE OR RESET THEN
     SEEP_SLOPE := 0.0;
 ELSE
     scan_in_hour := scan_in_hour + 1;
-    IF INT_TO_LREAL(scan_in_hour) * DT >= 3600.0 THEN
+    IF INT_TO_LREAL(scan_in_hour) * DT_S >= 3600.0 THEN
         scan_in_hour := 0;
         resid := RU - pp_exp / PP_REF;
         rb[head] := resid;

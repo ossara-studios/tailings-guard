@@ -12,7 +12,7 @@ VAR_INPUT
     QIN_MODEL : LREAL;          (* m3/s, from SafeModeEstimator *)
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     A0 : LREAL := 300000.0;
     A1 : LREAL := 50000.0;
     INFLOW_TAU_S : LREAL := 14400.0;
@@ -37,7 +37,7 @@ VAR_TEMP
     k : INT;
     i : INT;
     start : INT;
-    st : LREAL;
+    s_t : LREAL;
     sh : LREAL;
     sq : LREAL;
     tm : LREAL;
@@ -67,14 +67,14 @@ ELSE
         VALID := FALSE;
     ELSE
         start := (head - n + 144) MOD 144;
-        st := 0.0;
+        s_t := 0.0;
         sh := 0.0;
         FOR k := 0 TO n - 1 DO
             i := (start + k) MOD 144;
-            st := st + tb[i];
+            s_t := s_t + tb[i];
             sh := sh + hb[i];
         END_FOR;
-        tm := st / INT_TO_LREAL(n);
+        tm := s_t / INT_TO_LREAL(n);
         hm := sh / INT_TO_LREAL(n);
         sxx := 0.0;
         FOR k := 0 TO n - 1 DO
@@ -94,7 +94,7 @@ ELSE
         slope := sxy / sxx;
         qin_raw := sq / INT_TO_LREAL(n) + (A0 + A1 * hm) * slope;
         IF has_qin_f THEN
-            qin_f := qin_f + (qin_raw - qin_f) * DT / (INFLOW_TAU_S + DT);
+            qin_f := qin_f + (qin_raw - qin_f) * DT_S / (INFLOW_TAU_S + DT_S);
         ELSE
             qin_f := qin_raw;
             has_qin_f := TRUE;

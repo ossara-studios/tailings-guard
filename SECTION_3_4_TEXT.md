@@ -26,7 +26,7 @@ No login needed. All graphs are already in `results/`.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 
-The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 131 self-checks, the
+The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 141 self-checks, the
 17 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
 total). `README.md` also
 gives the manual venv steps.

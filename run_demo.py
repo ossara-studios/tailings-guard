@@ -6,11 +6,15 @@
   python run_demo.py --selftest       checks: water balance, interlocks, fault handling, determinism
   python run_demo.py --sensitivity    effect of the normal operating level (5.5 / 6.0 / 6.5 m)
   python run_demo.py --opcua-check    repeat S2 over OPC UA; every scan must match the offline run
-  python run_demo.py --model-server   the Python model as an OPC UA server, for EAE to drive (live demo)
+  python run_demo.py --model-install FOLDER   install and start the model in the background, for EAE to drive
+  python run_demo.py --model-server   the same model server in this terminal (development)
   python run_demo.py --eae-standin    the Python EAE stand-in against a model server (rehearsal / fallback)
   python run_demo.py --rehearse       both in one process, in real time with --speed
   python run_demo.py --compare-eae F  compare a recorded EAE run with the Python reference
   python run_demo.py --port-kit       regenerate the EAE port kit (params, interfaces, nodes, data list, vectors)
+  python run_demo.py --eae-install SOLUTION_FOLDER   write the wired OPC UA application into an EAE solution
+  python run_demo.py --eae-project    generate the native EAE blocks (eae/project) and check them with EAE's compiler
+  python run_demo.py --eae-check      the generated EAE network against the reference, every scenario
   python run_demo.py --st-check       run every scenario from the Structured Text in eae/fb (about 2 min)
   python run_demo.py --weather FILE   replay an hourly weather record (CSV) instead of the design storm
   python run_demo.py --life           life stages: manual routine vs agent, routine seasons + slips (~1 min)
@@ -281,14 +285,49 @@ def cmd_selftest():
             setattr(pack, f"A{i}", x)
         pack.MODE, pack.HH = rnd.randint(0, 3), rnd.random() < 0.5
         pack.run()
-        good &= pack.WORD == sum(1 << i for i, x in enumerate(flags) if x)
+        good &= pack.ALARM_WORD == sum(1 << i for i, x in enumerate(flags) if x)
         good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
     check("AlarmPack.st packs the alarm word and display mode like the reference", good)
+    ok &= selftest_red_alarm(check)
     ok &= selftest_rec(check)
     ok &= selftest_life(check, balances)
     ok &= selftest_incidents(check, balances)
     print("ALL PASS" if ok else "SOME CHECKS FAILED")
     return ok
+
+
+def selftest_red_alarm(check):
+    """The red pore-pressure alarm: at once when it matters, no flicker on noise, no all-clear without readings."""
+    from tsf import st_runtime
+    from tsf.eae_fbs import PiezoCheck
+    from tsf.params import P
+    from tsf.scenarios import run_full
+    p = P()
+    good = True
+    for block in (PiezoCheck(p), st_runtime.factory("PiezoCheck", p)):
+        t = 0.0
+
+        def scan(ru, valid=True):
+            nonlocal t
+            t += p.dt
+            block.T, block.PP1, block.PP2, block.Q1_OK, block.Q2_OK = t, ru * p.pp_ref, ru * p.pp_ref, valid, valid
+            block.run()
+            return bool(block.RED)
+        low, hold = p.ru_red - p.ru_hyst - 0.01, int(p.ru_red_off_delay_s / p.dt)
+        good &= not scan(low) and scan(p.ru_red + 0.001)                    # raised on the first scan above red
+        good &= all(scan(low if i % 6 else p.ru_red - 0.01) for i in range(5 * hold))   # noise around the deadband
+        good &= all(scan(low) for _ in range(hold // 2))
+        good &= all(scan(0.0, valid=False) for _ in range(3 * hold))        # piezometers lost: red stays
+        scan(p.ru_red - 0.01)
+        good &= all(scan(low) for _ in range(hold)) and not scan(low)       # cleared after the delay, not before
+        good &= scan(p.ru_red + 0.001)                                      # and can be raised again
+    check("red pore-pressure alarm: raised at once, cleared only after an hour of valid low readings", good)
+    _, rows, _, _ = run_full("S2_extreme_storm", "predictive")
+    i = len(rows[0]) - 3
+    red = ["PP_RED" in x[i].split(";") for x in rows]
+    n = sum(b and not a for a, b in zip([False] + red, red))
+    check("red pore-pressure alarm does not flicker in S2", n == 1, f"raised {n} time(s)")
+    return good and n == 1
 
 
 def _rec_inject(job):
@@ -420,6 +459,37 @@ def selftest_incidents(check, balances):
     r_py, rows_py, _, _ = run_full("C1_chinchorro_2024", "predictive")
     r_st, rows_st, _, _ = run_full("C1_chinchorro_2024", "predictive", fb_factory=st_runtime.factory)
     check("Structured Text in eae/fb reproduces the reference on every scan (C1_chinchorro_2024)", rows_st == rows_py)
+    from tsf import eae_network, eae_project
+    types = eae_project.load_types()                       # also checks every pin, type and event of the wiring
+    xml = eae_network.generated_xml(types)
+    for scn in ("S2_extreme_storm", "T_PHASE", "Z1_sino_metals_2025", "C1_chinchorro_2024"):
+        n, diff = eae_network.check_scenario(scn, xml)
+        check(f"the generated EAE network reproduces the reference on every scan ({scn})", diff is None, diff or f"{n} scans")
+    n, diff = eae_network.check_scenario("S2_extreme_storm", xml, levels_lost_day=eae_network.LOST_IN_RAIN)
+    check("the generated EAE network reproduces SAFE mode during rain (S2, both levels lost on day 5)", diff is None,
+          diff or f"{n} scans")
+    src = eae_project.EAE / "project" / "IEC61499"
+    stale = [n for n, x in xml.items() if not (src / f"{n}.fbt").exists()
+             or (src / f"{n}.fbt").read_text(encoding="utf-8") != x]
+    check("eae/project is up to date with the .st files and the wiring (else run --eae-project)", not stale, ", ".join(stale))
+    label, rows = "S2", eae_project.data_rows(eae_project.DATA["S2"])
+    check("the generated DataReplay_S2 gives exactly the data list",
+          eae_network.check_data(label, rows, {**xml, **eae_network.generated_xml(
+              eae_project.data_types(label, rows, types))}))
+    from tsf import eae_app
+    old = [n for n, (_, _, _, gen) in eae_app.Network("S2").fb.items() if gen is not None and not eae_app._hash(gen)]
+    check("the EAE application network joins every TSF_Site input, and its OPC UA blocks have their Studio type names",
+          not old, ", ".join(old))
+    from tsf import eae_project
+    from tsf.params import P
+    from tsf.scenarios import make
+    wrong = []
+    for label, scn in eae_project.DATA.items():
+        p = make(scn if isinstance(scn, str) else scn[0], "predictive")[1]
+        par = next((x for x in eae_app.Network(label).fb["SITE"] if isinstance(x, dict)), {})
+        if (float(par.get("CATCH", P().catch)), float(par.get("CREST", P().crest))) != (p.catch, p.crest):
+            wrong.append(label)
+    check("every EAE run has the dam of its scenario (catchment and crest)", not wrong, ", ".join(wrong))
     return True
 
 
@@ -481,8 +551,8 @@ def cmd_opcua_check(scn, days):
 
 def cmd_model_server(a):
     need("numpy", "asyncua")
-    from tsf.opcua_link import serve
-    serve(a.live_scenario, a.record, a.port, a.days_override, str(RESULTS / f"eae_run_{a.live_scenario}.csv"))
+    from tsf.opcua_link import serve_forever
+    serve_forever(a.port, str(RESULTS), a.live_scenario, a.record, a.days_override)
 
 
 def cmd_standin(a, rehearse):
@@ -526,6 +596,74 @@ def cmd_st_check():
     print(f"All {len(jobs)} runs driven by eae/fb/*.st match the Python reference exactly." if not bad
           else f"{bad} runs differ.")
     return not bad
+
+
+def _eae_same(job):
+    from tsf import eae_network, eae_project
+    scn, lost, hmi = job
+    return eae_network.check_scenario(scn, eae_network.generated_xml(eae_project.load_types()), levels_lost_day=lost,
+                                      reset_by_hmi=hmi)
+
+
+def cmd_eae_check():
+    """The generated EAE network against the Python reference, every scenario."""
+    need("numpy")
+    from concurrent.futures import ProcessPoolExecutor
+    from tsf.scenarios import SCENARIOS, LIFE, INCIDENTS
+    from tsf.eae_network import LOST_IN_RAIN
+    jobs, bad = [(s, None, False) for s in list(SCENARIOS) + list(LIFE) + list(INCIDENTS)], 0
+    jobs.append(("S2_extreme_storm", LOST_IN_RAIN, False))
+    jobs += [(s, None, True) for s in list(LIFE) + list(INCIDENTS)]      # repairs reset from the HMI buttons instead
+    with ProcessPoolExecutor() as ex:
+        for (scn, lost, hmi), (n, diff) in zip(jobs, ex.map(_eae_same, jobs)):
+            bad += diff is not None
+            scn += " + levels lost" if lost else " + HMI resets" if hmi else ""
+            print(f"  {'same' if diff is None else 'DIFFERENT'}  {scn:32s} {n:6d} scans  {diff or ''}", flush=True)
+    print(f"The generated EAE network matches the Python reference on every scan of all {len(jobs)} runs." if not bad
+          else f"{bad} runs differ.")
+    return not bad
+
+
+def cmd_eae_install(a):
+    from tsf import eae_app, eae_project
+    label = next((k for k, scn in eae_project.DATA.items() if scn == a.live_scenario), None)
+    if label is None:
+        print(f"no EAE data list for {a.live_scenario}; choose one of: {', '.join(eae_project.DATA.values())}")
+        return False
+    try:
+        files = eae_app.install(a.eae_install, label, auto_approve=a.auto_approve)
+    except (ValueError, OSError) as e:
+        print(f"nothing installed: {e}")
+        return False
+    print(f"{label} application written to {len(files)} files in {a.eae_install}. Open the solution in EAE and deploy it.")
+    if a.auto_approve:
+        print("Hands-off check: every operator prompt is approved at once. Install again without --auto-approve for the demo.")
+    return True
+
+
+def cmd_eae_project():
+    need("numpy")
+    from tsf import eae_network, eae_project
+    packs = eae_project.build()
+    app, ok = packs["Ossara_TSF"], True
+    every = {n: t for types in packs.values() for n, t in types.items()}
+    print(f"{len(every)} block types written to eae/project/ ({len(packs)} import packages).")
+    xml = eae_network.generated_xml(every)
+    for label, scn in eae_project.DATA.items():
+        same = eae_network.check_data(label, eae_project.data_rows(scn), xml)
+        ok &= same
+        print(f"  DataReplay_{label}: {'equals the data list' if same else 'DIFFERS from the data list'}")
+    compiler = eae_project.find_compiler()
+    if compiler is None:
+        print("EAE is not installed here (or set EAE_COMPILER to FBTypeCompiler.exe): NOT checked with EAE's compiler.")
+        return ok
+    for name, types in packs.items():
+        msgs = eae_project.compile_types({**app, **types}, compiler)
+        ok &= not msgs
+        print(f"  {name}: {'no errors or warnings from the EAE compiler' if not msgs else f'{len(msgs)} messages'}")
+        for m in msgs[:20]:
+            print("    " + m)
+    return ok
 
 
 def cmd_life():
@@ -584,6 +722,7 @@ def main():
     ap.add_argument("--sensitivity", action="store_true")
     ap.add_argument("--opcua-check", action="store_true", help="S2 over OPC UA must match the offline run")
     ap.add_argument("--model-server", action="store_true", help="start the Python model as an OPC UA server for EAE")
+    ap.add_argument("--model-install", metavar="FOLDER", help="install the model server there and start it in the background")
     ap.add_argument("--eae-standin", action="store_true", help="run the Python EAE stand-in against a model server")
     ap.add_argument("--rehearse", action="store_true", help="model server + EAE stand-in in one process, in real time")
     ap.add_argument("--compare-eae", metavar="CSV", help="compare a recorded EAE run with the Python reference")
@@ -595,6 +734,13 @@ def main():
     ap.add_argument("--incidents", action="store_true", help="three real failures replayed; damages prevented")
     ap.add_argument("--hmi-mockups", action="store_true", help="draw the HMI mock-ups in eae/hmi/ from reference runs")
     ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
+    ap.add_argument("--eae-project", action="store_true",
+                    help="generate the native EAE blocks in eae/project/ and check them with EAE's compiler if installed")
+    ap.add_argument("--eae-install", metavar="SOLUTION_FOLDER",
+                    help="write the wired OPC UA application for --live-scenario into a closed EAE solution")
+    ap.add_argument("--auto-approve", action="store_true", help="with --eae-install: approve every prompt (exact check only)")
+    ap.add_argument("--eae-check", action="store_true",
+                    help="run the generated EAE network in every scenario against the Python reference (about 1 min)")
     ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
     ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
     ap.add_argument("--url", default="opc.tcp://127.0.0.1:48410/ossara/model", help="model server for --eae-standin")
@@ -611,6 +757,12 @@ def main():
         return cmd_sensitivity()
     if a.opcua_check:
         sys.exit(0 if cmd_opcua_check(a.live_scenario, a.days_override or 14) else 1)
+    if a.model_install:
+        from tsf import model_service
+        folder = model_service.install(a.model_install)
+        model_service.start(folder)
+        return print(f"The pond model and planner run in the background from {folder}. EAE can start.\n"
+                     f"To start them with Windows, run {folder / 'autostart_on.ps1'} once.")
     if a.model_server:
         return cmd_model_server(a)
     if a.eae_standin or a.rehearse:
@@ -621,6 +773,12 @@ def main():
         sys.exit(0 if cmd_port_kit() else 1)
     if a.st_check:
         sys.exit(0 if cmd_st_check() else 1)
+    if a.eae_install:
+        sys.exit(0 if cmd_eae_install(a) else 1)
+    if a.eae_project:
+        sys.exit(0 if cmd_eae_project() else 1)
+    if a.eae_check:
+        sys.exit(0 if cmd_eae_check() else 1)
     if a.life:
         sys.exit(0 if cmd_life() else 1)
     if a.capacity_seeds:

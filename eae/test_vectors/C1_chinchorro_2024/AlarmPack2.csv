@@ -1,4 +1,4 @@
-call,event,instance,in.A0,in.A1,in.A2,in.A3,in.A4,in.A5,in.A6,in.A7,in.A8,in.A9,in.A10,in.A11,in.A12,in.A13,in.A14,in.A15,in.A16,in.A17,in.A18,in.A19,out.WORD
+call,event,instance,in.A0,in.A1,in.A2,in.A3,in.A4,in.A5,in.A6,in.A7,in.A8,in.A9,in.A10,in.A11,in.A12,in.A13,in.A14,in.A15,in.A16,in.A17,in.A18,in.A19,out.ALARM_WORD
 0,REQ,1,False,True,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,10
 1,REQ,1,False,True,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,10
 2,REQ,1,False,True,False,True,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,False,10

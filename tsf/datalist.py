@@ -10,7 +10,8 @@ FIELDS = ["rain_mm_h", "evap_mm_d", "demand", "slurry", "phase"]   # phase: 0 op
 
 
 def build(wx, n_steps, dt):
-    return [wx.ext(k * dt) for k in range(n_steps)]
+    """The rows up to step n_steps, from the first step (a demo run starts later: wx.first)."""
+    return [wx.ext(k * dt) for k in range(getattr(wx, "first", 0), n_steps)]
 
 
 def write_csv(rows, path, dt):

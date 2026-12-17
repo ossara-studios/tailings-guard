@@ -29,9 +29,9 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | A16 | BOOL |  |
 | input | MODE | INT |  |
 | input | HH | BOOL |  |
-| output | WORD | DWORD |  |
+| output | ALARM_WORD | DWORD |  |
 | output | DISPLAY_MODE | INT |  |
-| temp | w | DWORD |  |
+| temp | w | UDINT |  |
 
 ## AlarmPack2
 
@@ -61,8 +61,8 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | A17 | BOOL |  |
 | input | A18 | BOOL |  |
 | input | A19 | BOOL |  |
-| output | WORD | DWORD |  |
-| temp | w | DWORD |  |
+| output | ALARM_WORD | DWORD |  |
+| temp | w | UDINT |  |
 
 ## ApprovalGate
 
@@ -138,6 +138,22 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | full | LREAL |  |
 | temp | expected | LREAL |  |
 | temp | ratio | LREAL |  |
+
+## DecantDevice
+
+The decant tower and its valve: gravity flow from the pond to the contingency pond. A simulated device: on a real site this block is replaced by the I/O to the valve. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | POS | LREAL |  |
+| input | H | LREAL |  |
+| input | BLOCKED | LREAL |  |
+| parameter | DEC_K | LREAL | 0.707 |
+| parameter | DEC_INLET | LREAL | 4.0 |
+| output | POS_FB | LREAL |  |
+| output | Q | LREAL |  |
 
 ## DepositionControl
 
@@ -251,10 +267,10 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | i | INT |  |
 | temp | k | INT |  |
 | temp | j | INT |  |
-| temp | a | DWORD |  |
-| temp | b | DWORD |  |
-| temp | ba | DWORD |  |
-| temp | bb | DWORD |  |
+| temp | a | UDINT |  |
+| temp | b | UDINT |  |
+| temp | ba | UDINT |  |
+| temp | bb | UDINT |  |
 | temp | code | INT |  |
 
 ## GateBase
@@ -299,7 +315,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | QPUMP | LREAL |  |
 | input | LEVEL_OK | BOOL |  |
 | input | QIN_MODEL | LREAL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | A0 | LREAL | 300000.0 |
 | parameter | A1 | LREAL | 50000.0 |
 | parameter | INFLOW_TAU_S | LREAL | 14400.0 |
@@ -318,7 +334,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | k | INT |  |
 | temp | i | INT |  |
 | temp | start | INT |  |
-| temp | st | LREAL |  |
+| temp | s_t | LREAL |  |
 | temp | sh | LREAL |  |
 | temp | sq | LREAL |  |
 | temp | tm | LREAL |  |
@@ -361,7 +377,7 @@ Events: INIT -> INITO, REQ -> CNF
 | input | TREND_WARN | BOOL |  |
 | input | ABOVE_MOL | BOOL |  |
 | input | GREEN_S | LREAL | 604800.0 |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | H_MAX | LREAL | 8.0 |
 | parameter | PP_REF_FOUND | LREAL | 31.392 |
 | parameter | MAX_DD | LREAL | 0.30 |
@@ -417,7 +433,7 @@ Events: INIT -> INITO, REQ -> CNF
 | internal | above_t | LREAL | 0.0 |
 | internal | worst | INT | 0 |
 | internal | t_last | LREAL | 0.0 |
-| internal | eq | BOOL | FALSE |
+| internal | eq_on | BOOL | FALSE |
 | internal | thr | ARRAY[0..2] OF LREAL |  |
 | internal | below | BOOL | FALSE |
 | internal | below_t | LREAL | 0.0 |
@@ -455,7 +471,7 @@ Events: INIT -> INITO, REQ -> CNF
 | input | DEMAND | LREAL |  |
 | input | H_SP | LREAL | 6.0 |
 | input | Q_FF | LREAL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | H_OP | LREAL | 6.0 |
 | parameter | LC_TAU_S | LREAL | 1800.0 |
 | parameter | LC_GAIN | LREAL | 0.5 |
@@ -571,7 +587,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | kind | name | type | initial / parameter value |
 |---|---|---|---|
 | input | TANK | LREAL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | TANK_SP | LREAL | 0.5 |
 | parameter | MAKEUP_KP | LREAL | 4.0 |
 | parameter | MAKEUP_TI_S | LREAL | 7200.0 |
@@ -635,12 +651,13 @@ Events: INIT -> INITO (no algorithm), STATUS -> STATUSO, REQ -> CNF
 
 ## PiezoCheck
 
-SensorValidation for the two dam-wall piezometers, the pore-pressure ratio RU = pressure / PP_REF, and the amber/red trigger levels with a deadband. No valid piezometer: assume at least amber (conservative). Events: REQ -> ALGORITHM REQ -> CNF
+SensorValidation for the two dam-wall piezometers, the pore-pressure ratio RU = pressure / PP_REF, and the amber/red trigger levels with a deadband. No valid piezometer: assume at least amber (conservative). RED raises at once, and clears only after RU_RED_OFF_DELAY_S of valid readings below its deadband (alarm-management off-delay, no flapping on sensor noise). Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 | kind | name | type | initial / parameter value |
 |---|---|---|---|
+| input | T | LREAL |  |
 | input | PP1 | LREAL |  |
 | input | Q1_OK | BOOL |  |
 | input | PP2 | LREAL |  |
@@ -649,11 +666,14 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | parameter | RU_AMBER | LREAL | 0.85 |
 | parameter | RU_RED | LREAL | 0.95 |
 | parameter | RU_HYST | LREAL | 0.02 |
+| parameter | RU_RED_OFF_DELAY_S | LREAL | 3600.0 |
 | output | RU | LREAL |  |
 | output | PP_LOST | BOOL |  |
 | output | AMBER | BOOL |  |
 | output | RED | BOOL |  |
 | internal | ru_last | LREAL | 0.0 |
+| internal | below | BOOL | FALSE |
+| internal | below_t | LREAL | 0.0 |
 | temp | hi | LREAL |  |
 | temp | s | LREAL |  |
 | temp | n | INT |  |
@@ -692,6 +712,48 @@ Events: INIT -> INITO, REQ -> CNF
 | output | DRY_RUN | BOOL |  |
 | temp | q | LREAL |  |
 
+## PumpsDevice
+
+The three reclaim pumps on their common discharge valve: run feedback, availability, flow and discharge pressure from the commands of PumpStation. A simulated device: on a real site this block is replaced by the I/O to the pumps, the flow meter and the pressure transmitter. STATUS (run before PumpStation): first scan only, in operation the lead pump is already supplying the plant. REQ (run after PumpStation): running pumps trip first and stay off; no flow at the suction floor or against a closed discharge valve. Events: INIT -> ALGORITHM INIT -> INITO; STATUS -> ALGORITHM STATUS -> STATUSO; REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO, STATUS -> STATUSO, REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | PHASE | INT |  |
+| input | RUN1 | BOOL |  |
+| input | RUN2 | BOOL |  |
+| input | RUN3 | BOOL |  |
+| input | SPEED1 | LREAL |  |
+| input | SPEED2 | LREAL |  |
+| input | SPEED3 | LREAL |  |
+| input | H | LREAL |  |
+| input | TRIP | LREAL |  |
+| input | VALVE_CLOSED | BOOL |  |
+| parameter | DEMAND_MEAN | LREAL | 0.95 |
+| parameter | PUMP_CAP | LREAL | 1.0 |
+| parameter | PUMP_MIN_SPEED | LREAL | 0.3 |
+| parameter | H_MIN | LREAL | 2.0 |
+| parameter | STATIC_KPA | LREAL | 785.0 |
+| parameter | FRICTION_K | LREAL | 49.0 |
+| parameter | SHUTOFF_KPA | LREAL | 1250.0 |
+| output | RUN_FB1 | BOOL |  |
+| output | RUN_FB2 | BOOL |  |
+| output | RUN_FB3 | BOOL |  |
+| output | AVAIL1 | BOOL | TRUE |
+| output | AVAIL2 | BOOL | TRUE |
+| output | AVAIL3 | BOOL | TRUE |
+| output | Q | LREAL |  |
+| output | P_DISCH | LREAL |  |
+| internal | started | BOOL | FALSE |
+| internal | pump_on | ARRAY[0..2] OF BOOL |  |
+| internal | tripped | ARRAY[0..2] OF BOOL |  |
+| internal | run_cmd | ARRAY[0..2] OF BOOL |  |
+| internal | speed | ARRAY[0..2] OF LREAL |  |
+| temp | i | INT |  |
+| temp | n | LREAL |  |
+| temp | flow | LREAL |  |
+
 ## PumpStation
 
 Reclaim pump station: 3 pumps, at most N_DUTY running (the third is standby). STATUS (run before TSF_WaterControl): overpressure trip latch (reset from the HMI) and available capacity CAP. REQ (run after, with the final setpoint Q_SP): number of pumps from Q_SP with hysteresis, start the available pump with the fewest run hours, stop the one with the most, automatic standby start when a running pump trips, equal speed split (VFD minimum PUMP_MIN_SPEED), run-hour counting from the run feedback. Events: INIT -> ALGORITHM INIT -> INITO; STATUS -> ALGORITHM STATUS -> STATUSO; REQ -> ALGORITHM REQ -> CNF
@@ -710,7 +772,7 @@ Events: INIT -> INITO, STATUS -> STATUSO, REQ -> CNF
 | input | RUN_FB1 | BOOL |  |
 | input | RUN_FB2 | BOOL |  |
 | input | RUN_FB3 | BOOL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | N_PUMPS | INT | 3 |
 | parameter | N_DUTY | INT | 2 |
 | parameter | PUMP_CAP | LREAL | 1.0 |
@@ -743,7 +805,7 @@ Events: INIT -> INITO, STATUS -> STATUSO, REQ -> CNF
 | temp | i | INT |  |
 | temp | n_avail | INT |  |
 | temp | target | INT |  |
-| temp | running | INT |  |
+| temp | n_running | INT |  |
 | temp | best | INT |  |
 | temp | worst | INT |  |
 | temp | q | LREAL |  |
@@ -778,7 +840,7 @@ Events: INIT -> INITO, REQ -> CNF
 | input | H_MEAS | LREAL |  |
 | input | RAIN | LREAL |  |
 | input | QPUMP | LREAL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | A0 | LREAL | 300000.0 |
 | parameter | A1 | LREAL | 50000.0 |
 | parameter | H_OP | LREAL | 6.0 |
@@ -792,7 +854,7 @@ Events: INIT -> INITO, REQ -> CNF
 | output | QIN_MODEL | LREAL |  |
 | output | LEVEL_LOST | BOOL |  |
 | internal | v_est | LREAL |  |
-| temp | a_ | LREAL |  |
+| temp | a_half | LREAL |  |
 | temp | lv | LREAL |  |
 | temp | a_est | LREAL |  |
 
@@ -843,7 +905,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | SEEP | LREAL |  |
 | input | TURB | LREAL |  |
 | input | RESET | BOOL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | SEEP_K | LREAL | 0.015 |
 | parameter | SEEP_H0 | LREAL | 4.0 |
 | parameter | SEEP_RATIO_WARN | LREAL | 1.3 |
@@ -863,6 +925,32 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | r | LREAL |  |
 | temp | ok | BOOL |  |
 
+## SpigotsDevice
+
+The four tailings discharge spigots: 1-2 at the dam wall, 3-4 at the back. A simulated device: on a real site this block is replaced by the I/O to the spigot valves and their flow switches. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | S1 | BOOL |  |
+| input | S2 | BOOL |  |
+| input | S3 | BOOL |  |
+| input | S4 | BOOL |  |
+| input | BLOCKED1 | BOOL |  |
+| input | BLOCKED2 | BOOL |  |
+| input | BLOCKED3 | BOOL |  |
+| input | BLOCKED4 | BOOL |  |
+| input | SLURRY | LREAL |  |
+| output | OPEN1 | BOOL |  |
+| output | OPEN2 | BOOL |  |
+| output | OPEN3 | BOOL |  |
+| output | OPEN4 | BOOL |  |
+| output | FB1 | BOOL |  |
+| output | FB2 | BOOL |  |
+| output | FB3 | BOOL |  |
+| output | FB4 | BOOL |  |
+
 ## SpillwayMonitor
 
 Post-closure: the pond is over the spillway crest but the spillway carries less than half of what the head should give, for 6 scans = BLOCKED (debris). RESET after the crew has cleared it. Events: REQ -> ALGORITHM REQ -> CNF
@@ -881,6 +969,25 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | internal | count | INT | 0 |
 | temp | head | LREAL |  |
 | temp | expected | LREAL |  |
+
+## SumpPumpsDevice
+
+The two toe-sump pumps that return seepage to the pond. Q is what the running pumps can move; the pond model limits it to the water in the sump. A simulated device: on a real site this block is replaced by the I/O to the pumps. Events: INIT -> ALGORITHM INIT -> INITO; REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO, REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | P1 | BOOL |  |
+| input | P2 | BOOL |  |
+| input | FAIL1 | BOOL |  |
+| input | FAIL2 | BOOL |  |
+| parameter | SUMP_PUMP_CAP | LREAL | 0.05 |
+| output | RUN_FB1 | BOOL |  |
+| output | RUN_FB2 | BOOL |  |
+| output | AVAIL1 | BOOL | TRUE |
+| output | AVAIL2 | BOOL | TRUE |
+| output | Q | LREAL |  |
 
 ## SurveillanceStatus
 
@@ -938,7 +1045,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | ENABLE | BOOL |  |
 | input | CP_FRAC | LREAL |  |
 | input | TREATED_TODAY | LREAL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | TREAT_CAP | LREAL | 0.4 |
 | parameter | PERMIT_M3_DAY | LREAL | 30000.0 |
 | parameter | CP_CAP | LREAL | 1000000.0 |
@@ -962,7 +1069,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | RAIN | LREAL |  |
 | input | SEEP_OK | BOOL | TRUE |
 | input | RESET | BOOL |  |
-| parameter | DT | LREAL | 300.0 |
+| parameter | DT_S | LREAL | 300.0 |
 | parameter | KP | LREAL | 0.55 |
 | parameter | PP_REF | LREAL | 43.164 |
 | parameter | TAU_PP_H | LREAL | 36.0 |
@@ -996,6 +1103,19 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | temp | sxs | LREAL |  |
 | temp | dx | LREAL |  |
 | temp | resid | LREAL |  |
+
+## ValveDevice
+
+A control valve with a linear flow: one instance for the make-up water, one for the treatment feed. Q is what the valve passes; the pond model limits it to the water available. A simulated device: on a real site this block is replaced by the I/O to the valve. Events: REQ -> ALGORITHM REQ -> CNF
+
+Events: INIT -> INITO (no algorithm), REQ -> CNF
+
+| kind | name | type | initial / parameter value |
+|---|---|---|---|
+| input | POS | LREAL |  |
+| parameter | Q_MAX | LREAL | 1.0 |
+| output | POS_FB | LREAL |  |
+| output | Q | LREAL |  |
 
 ## Watchdog
 

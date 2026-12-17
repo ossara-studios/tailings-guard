@@ -50,6 +50,7 @@ MAX_DD_AMBER,0.1,m/day max drawdown rate when pore pressure above amber,engineer
 RU_AMBER,0.85,pore-pressure trigger levels (ratio to reference),engineer of record
 RU_RED,0.95,,engineer of record
 RU_HYST,0.02,deadband on the trigger levels,engineer of record
+RU_RED_OFF_DELAY_S,3600.0,s of valid readings below the deadband before red clears (raising is immediate),engineer of record
 H_HH,7.7,m very-high-level interlock (trip),engineer of record
 H_HH_RESET,7.6,m interlock reset (deadband stops chattering on sensor noise),engineer of record
 H_ALARM,7.5,m high-level alarm (operator action in the fixed-rules baseline),engineer of record

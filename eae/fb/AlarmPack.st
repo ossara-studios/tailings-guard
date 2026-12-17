@@ -26,11 +26,11 @@ VAR_INPUT
     HH : BOOL;                  (* HighLevelInterlock.HH *)
 END_VAR
 VAR_OUTPUT
-    WORD : DWORD;
+    ALARM_WORD : DWORD;
     DISPLAY_MODE : INT;         (* 0 LEVEL_CONTROL, 1 PREDICTIVE, 2 FALLBACK, 3 SAFE, 4 HH -> HMI, Model.In.Mode *)
 END_VAR
 VAR_TEMP
-    w : DWORD;
+    w : UDINT;
 END_VAR
 
 ALGORITHM REQ
@@ -86,7 +86,7 @@ END_IF;
 IF A16 THEN
     w := w + 65536;
 END_IF;
-WORD := w;
+ALARM_WORD := UDINT_TO_DWORD(w);
 IF HH AND (MODE <> 3) THEN
     DISPLAY_MODE := 4;
 ELSE

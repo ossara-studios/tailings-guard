@@ -27,21 +27,21 @@ VAR_TEMP
     i : INT;
     k : INT;
     j : INT;
-    a : DWORD;
-    b : DWORD;
-    ba : DWORD;
-    bb : DWORD;
+    a : UDINT;
+    b : UDINT;
+    ba : UDINT;
+    bb : UDINT;
     code : INT;
 END_VAR
 
 ALGORITHM REQ
 FOR w := 0 TO 1 DO
     IF w = 0 THEN
-        a := WORD1;
-        b := prev1;
+        a := DWORD_TO_UDINT(WORD1);
+        b := DWORD_TO_UDINT(prev1);
     ELSE
-        a := WORD2;
-        b := prev2;
+        a := DWORD_TO_UDINT(WORD2);
+        b := DWORD_TO_UDINT(prev2);
     END_IF;
     FOR i := 0 TO 31 DO
         ba := a MOD 2;

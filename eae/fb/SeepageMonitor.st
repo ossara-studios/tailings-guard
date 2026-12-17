@@ -12,7 +12,7 @@ VAR_INPUT
     RESET : BOOL;
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     SEEP_K : LREAL := 0.015;
     SEEP_H0 : LREAL := 4.0;
     SEEP_RATIO_WARN : LREAL := 1.3;
@@ -45,7 +45,7 @@ ok := LEVEL_OK AND (expected > 0.002);
 IF ok THEN
     r := SEEP / expected;
     IF RATIO_OK THEN
-        ratio_f := ratio_f + (r - ratio_f) * DT / (3600.0 + DT);
+        ratio_f := ratio_f + (r - ratio_f) * DT_S / (3600.0 + DT_S);
     ELSE
         ratio_f := r;
     END_IF;
@@ -61,7 +61,7 @@ IF RATIO > SEEP_RATIO_WARN THEN
 ELSE
     over := 0;
 END_IF;
-ANOMALY := INT_TO_LREAL(over) * DT >= SEEP_WARN_H * 3600.0;
+ANOMALY := INT_TO_LREAL(over) * DT_S >= SEEP_WARN_H * 3600.0;
 TURB_HIGH := (TURB > TURB_WARN) OR (TURB_HIGH AND (TURB > TURB_WARN - TURB_HYST));
 PIPING := ANOMALY AND TURB_HIGH;
 WARN := ANOMALY OR TURB_HIGH;

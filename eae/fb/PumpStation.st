@@ -18,7 +18,7 @@ VAR_INPUT
     RUN_FB3 : BOOL;
 END_VAR
 VAR_INPUT (* PARAMETERS *)
-    DT : LREAL := 300.0;
+    DT_S : LREAL := 300.0;
     N_PUMPS : INT := 3;
     N_DUTY : INT := 2;
     PUMP_CAP : LREAL := 1.0;    (* m3/s per pump at full speed *)
@@ -57,7 +57,7 @@ VAR_TEMP
     i : INT;
     n_avail : INT;
     target : INT;
-    running : INT;
+    n_running : INT;
     best : INT;
     worst : INT;
     q : LREAL;
@@ -128,13 +128,13 @@ IF ovp THEN
 ELSE
     target := MIN(MIN(n_on, n_avail), N_DUTY);
 END_IF;
-running := 0;
+n_running := 0;
 FOR i := 0 TO 2 DO
     IF run_cmd[i] THEN
-        running := running + 1;
+        n_running := n_running + 1;
     END_IF;
 END_FOR;
-WHILE running < target DO
+WHILE n_running < target DO
     best := -1;
     FOR i := 0 TO 2 DO
         IF avail[i] AND NOT run_cmd[i] THEN
@@ -147,9 +147,9 @@ WHILE running < target DO
     END_FOR;
     run_cmd[best] := TRUE;
     STARTS := STARTS + 1;
-    running := running + 1;
+    n_running := n_running + 1;
 END_WHILE;
-WHILE running > target DO
+WHILE n_running > target DO
     worst := -1;
     FOR i := 0 TO 2 DO
         IF run_cmd[i] THEN
@@ -161,7 +161,7 @@ WHILE running > target DO
         END_IF;
     END_FOR;
     run_cmd[worst] := FALSE;
-    running := running - 1;
+    n_running := n_running - 1;
 END_WHILE;
 FOR i := 0 TO 2 DO
     IF run_cmd[i] AND (target > 0) THEN
@@ -170,7 +170,7 @@ FOR i := 0 TO 2 DO
         speed[i] := 0.0;
     END_IF;
     IF runfb[i] THEN
-        hours[i] := hours[i] + DT / 3600.0;
+        hours[i] := hours[i] + DT_S / 3600.0;
     END_IF;
 END_FOR;
 RUN1 := run_cmd[0];
@@ -179,7 +179,7 @@ RUN3 := run_cmd[2];
 SPEED1 := speed[0];
 SPEED2 := speed[1];
 SPEED3 := speed[2];
-N_RUN := running;
+N_RUN := n_running;
 END_ALGORITHM
 
 END_FUNCTION_BLOCK

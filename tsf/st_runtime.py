@@ -7,11 +7,13 @@ It reads a deliberately small ST subset, the one the port kit uses:
   types LREAL, BOOL, INT, DINT, DWORD and ARRAY[a..b] OF <type>
   ALGORITHM name ... END_ALGORITHM, one statement per line:
      x := expr;   IF c THEN / ELSIF c THEN / ELSE / END_IF;   FOR i := a TO b DO / END_FOR;   WHILE c DO / END_WHILE;
-  operators + - * / MOD = <> < <= > >= AND OR NOT, functions MIN MAX ABS SQRT LIMIT INT_TO_LREAL
+  operators + - * / MOD = <> < <= > >= AND OR NOT, functions MIN MAX ABS SQRT LIMIT and the
+  conversions in _FUNCS
 Parameters (the VAR_INPUT block marked PARAMETERS) are set from params.P by name (case-insensitive), like CAT
 parameters set from eae/params.csv.
 """
 import math
+import struct
 import re
 from pathlib import Path
 
@@ -20,8 +22,11 @@ _TOKEN = re.compile(r"\s*(?:(\d+\.\d*(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+|\d+)|([A-
                     r"(<>|<=|>=|:=|[-+*/()\[\],<>=]))")
 _WORDS = {"AND": "and", "OR": "or", "NOT": "not", "MOD": "%", "TRUE": "True", "FALSE": "False"}
 _FUNCS = {"MIN": "min", "MAX": "max", "ABS": "abs", "SQRT": "_sqrt", "LIMIT": "_limit",
-          "INT_TO_LREAL": "float", "DINT_TO_LREAL": "float"}
-_ENV = {"_sqrt": math.sqrt, "_limit": lambda mn, x, mx: min(max(x, mn), mx)}
+          "INT_TO_LREAL": "float", "DINT_TO_LREAL": "float", "UDINT_TO_LREAL": "float", "INT_TO_UDINT": "int",
+          "DWORD_TO_UDINT": "int", "UDINT_TO_DWORD": "int", "LREAL_TO_REAL": "_real"}
+# ST parameter -> params.P name, where the P name is a reserved word in EAE (DT = DATE_AND_TIME)
+_PARAM_ALIAS = {"dt_s": "dt"}
+_ENV = {"_sqrt": math.sqrt, "_real": lambda x: struct.unpack("f", struct.pack("f", x))[0], "_limit": lambda mn, x, mx: min(max(x, mn), mx)}
 
 
 def _expr(src, names):
@@ -70,8 +75,8 @@ def _value(typ, init):
 class FBDef:
     """A parsed function block: variable declarations and compiled algorithms."""
 
-    def __init__(self, path):
-        raw = Path(path).read_text(encoding="utf-8")
+    def __init__(self, path, text=None):
+        raw = Path(path).read_text(encoding="utf-8") if text is None else text
         self.name = re.search(r"FUNCTION_BLOCK\s+(\w+)", _strip_comments(raw)).group(1)
         self.vars = []            # (name, kind, type, init, array_bounds)
         for m in re.finditer(r"(VAR_INPUT|VAR_OUTPUT|VAR_TEMP|VAR)\b(.*?)END_VAR", raw, flags=re.S):
@@ -160,10 +165,11 @@ class STBlock:
         extra = {k.upper(): v for k, v in kw.items()}
         extra.setdefault("USE_OPT", kw.get("use_optimizer", True))
         for name, kind, typ, init, bounds in d.vars:
+            attr = _PARAM_ALIAS.get(name.lower(), name.lower())
             if bounds:
                 val = [_value(typ, None) for _ in range(bounds[0], bounds[1] + 1)]
-            elif kind == "PARAM" and hasattr(p, name.lower()):
-                val = getattr(p, name.lower())
+            elif kind == "PARAM" and hasattr(p, attr):
+                val = getattr(p, attr)
             elif kind == "PARAM" and name in extra:
                 val = extra[name]
             else:

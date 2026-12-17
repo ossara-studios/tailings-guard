@@ -2,25 +2,34 @@
 
 The Python model is the OPC UA server; EAE (or the Python EAE stand-in) is the client and drives time:
 
-  each scan:  read Model.Out.* and Model.Rec.*        (instruments and the latest recommendation)
-              run the EAE application on the next row of its data list
-              write Model.In.*                        (data-list row, pump/valve commands, values for the IT layer)
-              call  Model.Step                        (the model advances 5 minutes)
+  once:       call  Model.Start_<data list>           (the model goes back to the first step of that run)
+  each scan:  read Model.Out.* and Model.Rec.*        (instruments and the latest recommendation; two reads at once)
+              run the EAE application on the next row of its data list, then its pumps, valves and spigots
+              write Model.In.*                        (data-list row, flows, values for the IT layer; two writes at once)
+When both writes are in, the pond advances 5 minutes and the planner plans again. The last write is only answered
+after that, and a connection's requests are taken in order, so reads sent right behind the writes return the new values.
+EAE does so: one round trip per scan (about 46 ms in its client) instead of five. `unread` counts steps whose readings
+EAE did not fetch before the next one, which would mean the order was not kept.
+
+The server (--model-install) runs in the background and waits: EAE starts, drives and restarts every run.
 
 Namespace urn:ossara:tsf, string NodeIds such as "ns=2;s=Model.Out.L1" (index printed at start-up). Lost
 sensors are published with an OPC UA Bad status, which EAE sees as the quality of a VTQ input.
 Security: None and anonymous, because a Soft dPAC for Windows OPC UA client only connects unsecured.
 """
 import asyncio
+import copy
 import logging
 import math
 import time
 
 from asyncua import Client, Server, ua
+from asyncua.common.callback import CallbackType
 
 from . import datalist, nodes
-from .scenarios import make, metrics, Crew, FAULT_TYPES
+from .scenarios import make, metrics, Crew, DEMOS, FAULT_TYPES
 from .application import DETECTS
+from .devices import Devices
 from .eae_fbs import ALARM_BITS, ALARM2_BITS
 from .plant import LOG_HEADER
 
@@ -62,7 +71,7 @@ class _Routine:
 
 class AlarmFindings:
     """The site crew's view of the plant, on the model side: what EAE has alarmed on (rising edges of the two
-    alarm words EAE writes before each Step), mapped to the fault to go and fix (application.DETECTS). The same
+    alarm words EAE writes before each step), mapped to the fault to go and fix (application.DETECTS). The same
     findings the Python application reports offline, so the crew repairs at the same scan."""
     manual, phase = False, 0
     routine = _Routine()
@@ -84,19 +93,33 @@ class AlarmFindings:
 
 
 class ModelServer:
-    """Wraps a Model in an OPC UA server. Model.Step advances it with whatever EAE has written to Model.In.
+    """Wraps a Model in an OPC UA server. It advances a step each time EAE has written both halves of Model.In.
     With `cfg` (the scenario), a site crew on the model side repairs a fault REPAIR_H hours after EAE alarms on it,
     as offline, and pulses Out.Rep<fault> so EAE resets the block that latched it."""
 
-    def __init__(self, model, scenario_name, url, cfg=None):
-        self.model, self.name, self.url = model, scenario_name, url
-        self.view = AlarmFindings()
-        cfg = cfg or {}
-        self.crew = Crew(model.p, model.plant, self.view, cfg.get("slips"), cfg.get("repair_h"))
+    def __init__(self, url, run, out_dir=None, out_csv=None):
+        """run: the opening run, from build(). out_dir: where each finished run is recorded (None: nowhere)."""
+        self.url, self.out_dir, self.out_csv = url, out_dir, out_csv
         self.nodes = {}
-        self.steps = 0
+        self.ready = {}                                 # scenario -> run built beforehand, see _serve
         self.record = []                                # every step: what EAE sent and what the plant did
-        self.held = {}                                  # last good value of each quality-checked sensor
+        self._open(run)
+
+    def _open(self, run):
+        self._save()                                    # an interrupted run is worth keeping too
+        self.name, cfg, model, self.n_steps = run["scn"], run["cfg"] or {}, run["model"], len(run["data"])
+        self.model, self.view = model, AlarmFindings()
+        self.crew = Crew(model.p, model.plant, self.view, cfg.get("slips"), cfg.get("repair_h"))
+        self.written = set()                            # halves of Model.In written since the last step
+        self.read, self.unread = True, 0
+        self.steps, self.record, self.held = 0, [], {}  # held: last good value of each quality-checked sensor
+
+    def _save(self):
+        if self.record and (self.out_dir or self.out_csv):
+            path = self.out_csv or f"{self.out_dir}/eae_run_{self.name}.csv"
+            save_record(self.record, path)
+            print(f"{self.steps} steps recorded in {path}", flush=True)
+        self.record = []
 
     async def start(self):
         srv = Server()
@@ -115,15 +138,29 @@ class ModelServer:
                 if folder in ("In", "Fault"):
                     await v.set_writable()
                 self.nodes[f"{folder}.{name}"] = v
-        await root.add_method(ua.NodeId("Model.Step", idx), ua.QualifiedName("Step", idx), self._step, [], [])
+        for label, scn in nodes.RUNS.items():
+            await root.add_method(ua.NodeId(f"Model.Start_{label}", idx), ua.QualifiedName(f"Start_{label}", idx),
+                                  self._starter(scn), [], [])
         self.srv, self.idx = srv, idx
-        await self.nodes["Info.Scenario"].write_value(_dv(self.name, ST))
+        self.first_out = ua.NodeId("Model.Out.SimTime", idx)
+        self.last_in = {ua.NodeId(f"Model.In.{spec[-1][0]}", idx): half for half, spec in ((1, IN), (2, IN2))}
+        srv.iserver.callback_service.addListener(CallbackType.PostWrite, self._wrote)
+        srv.iserver.callback_service.addListener(CallbackType.PostRead, self._was_read)
         await self._publish()
         await srv.start()
         return idx
 
     async def stop(self):
+        self._save()
         await self.srv.stop()
+
+    def _starter(self, scn):
+        async def start(parent):
+            print(f"EAE starts {scn}", flush=True)
+            self._open(copy.deepcopy(self.ready[scn]) if scn in self.ready else build(scn))
+            await self._publish()
+            return []
+        return start
 
     async def _publish(self):
         """Lost sensors: the value is held at the last good reading and <name>_OK goes FALSE (like a gateway's
@@ -141,16 +178,20 @@ class ModelServer:
             await self.nodes[f"Out.{name}"].write_value(_dv(s[OUT_KEY[name]], vt))
         for name, vt in OUT2:
             await self.nodes[f"Out.{name}"].write_value(_dv(s[OUT2_KEY[name]], vt))
-        if rec is not None:
+        if rec is None:
+            await self.nodes["Rec.T"].write_value(_dv(NO_REC, DT))
+        else:
             for name, key in (("T", "t"), ("Q", "q"), ("Emergency", "emergency"), ("Infeasible", "infeasible"),
                               ("P90", "p90"), ("FcRain72", "fc_rain72")):
                 await self.nodes[f"Rec.{name}"].write_value(_dv(rec[key], dict(REC)[name]))
+        await self.nodes["Info.Scenario"].write_value(_dv(self.name, ST))
         await self.nodes["Info.Steps"].write_value(_dv(self.steps, DT))
         await self.nodes["Info.DataMismatch"].write_value(_dv(self.model.data_mismatch, DT))
 
     async def _faults(self):
-        """Presenter buttons: a fault written True takes effect now and the button resets."""
-        m, t = self.model, self.model.plant.t
+        """Presenter buttons: a fault written True takes effect on the next step, when EAE's device blocks have
+        read it, and the button resets."""
+        m, t = self.model, self.model.plant.t + self.model.p.dt
         f, pl = m.plant.f, m.plant
 
         def repair_all():
@@ -176,12 +217,30 @@ class ModelServer:
                 actions[name]()
                 await self.nodes[f"Fault.{name}"].write_value(_dv(False, BT))
 
-    async def _step(self, parent):
+    def _was_read(self, event, service):
+        if event.is_external and any(r.NodeId == self.first_out for r in event.request_params.NodesToRead):
+            self.read = True
+
+    async def _wrote(self, event, service):
+        """After every write: once both halves of Model.In are in (either order), one step, before the write is answered."""
+        if not event.is_external:                       # the model's own writes
+            return
+        for w in event.request_params.NodesToWrite:
+            if w.NodeId in self.last_in:
+                self.written.add(self.last_in[w.NodeId])
+        if len(self.written) == 2:
+            self.written.clear()
+            self.unread += not self.read
+            self.read = False
+            await self._step()
+
+    async def _step(self):
         n = self.nodes
         v = {name: await n[f"In.{name}"].read_value() for name, _ in IN + IN2}
-        cmd = dict(run=[v[f"Run{i + 1}"] for i in range(N)], speed=[v[f"Speed{i + 1}"] for i in range(N)],
-                   makeup=v["Makeup"], q_set=v["QSet"], spig=[v[f"Spig{i + 1}"] for i in range(4)],
-                   dec_pos=v["DecPos"], sump_run=[v["SumpRun1"], v["SumpRun2"]], treat_pos=v["TreatPos"])
+        flow = dict(run=[v[f"Run{i + 1}"] for i in range(N)], q_pump=v["QPump"], p_disch=v["PDisch"],
+                    q_makeup=v["QMakeup"], q_set=v["QSet"], spig=[v[f"Spig{i + 1}"] for i in range(4)],
+                    dec_pos=v["DecPos"], q_dec=v["QDec"], sump_run=[v["SumpRun1"], v["SumpRun2"]],
+                    q_sump=v["QSump"], q_treat=v["QTreat"])
         ext = dict(rain_mm_h=v["Rain"], evap_mm_d=v["Evap"], demand=v["Demand"], slurry=v["Slurry"],
                    phase=int(v["Phase"]))
         await self._faults()
@@ -189,24 +248,25 @@ class ModelServer:
         self.view.repaired_now = set()
         self.view.update(t, int(v["AlarmWord"]), int(v["AlarmWord2"]))
         self.crew.step(t)                               # the crew, as offline: after EAE's scan, before the plant step
-        self.model.step(cmd, ext, dict(level=v["EAELevel"], cap=v["EAECap"], phase=int(v["EAEPhase"]),
+        self.model.step_flows(flow, ext, dict(level=v["EAELevel"], cap=v["EAECap"], phase=int(v["EAEPhase"]),
                                        h_sp=v["EAEHsp"], mol=v["EAEMol"], q_ff=v["EAEQff"], opt_on=v["EAEOptOn"]))
         self.steps += 1
         l = self.model.plant.log[-1]
         self.record.append(dict(step=int(v["Step"]), day=l[0], level_m=l[1], q_pump=l[5], q_set=v["QSet"],
-                                pumps_running=l[14], makeup=v["Makeup"], tank_frac=l[11], eae_level=v["EAELevel"],
+                                pumps_running=l[14], makeup=round(v["QMakeup"] / self.model.p.makeup_max, 9), tank_frac=l[11], eae_level=v["EAELevel"],
                                 mode=int(v["Mode"]), alarm_word=int(v["AlarmWord"]), insp_score=v["InspScore"],
                                 insp_band=int(v["InspBand"]), phase=int(v["EAEPhase"]),
                                 alarm_word2=int(v["AlarmWord2"]), status_word=int(v["StatusWord"])))
         await self._publish()
-        return []
+        if self.steps == self.n_steps:
+            self._save()
 
 
 class EAEStandIn:
     """The EAE side in Python: data list + Site (the same function blocks) + the same OPC UA calls EAE makes."""
 
-    def __init__(self, p, data, site, url):
-        self.p, self.data, self.site, self.url = p, data, site, url
+    def __init__(self, p, data, site, url, start=None):
+        self.p, self.data, self.site, self.url, self.start = p, data, site, url, start
 
     async def run(self, speed=None, on_scan=None):
         p, site = self.p, self.site
@@ -218,7 +278,11 @@ class EAEStandIn:
             in_nodes = [node(f"In.{n}") for n, _ in IN]
             out2_nodes = [node(f"Out.{n}") for n, _ in OUT2]
             in2_nodes = [node(f"In.{n}") for n, _ in IN2]
-            model_obj, step_id = c.get_node(ua.NodeId("Model", idx)), ua.NodeId("Model.Step", idx)
+            model_obj = c.get_node(ua.NodeId("Model", idx))
+            if self.start:
+                await model_obj.call_method(ua.NodeId(f"Model.Start_{self.start}", idx))
+            dev = Devices(p)
+            dev.start(self.data[0].get("phase", 0))
             for k, ext in enumerate(self.data):
                 t0 = time.perf_counter()
                 dvs = await c.read_attributes(out_nodes + rec_nodes)
@@ -230,6 +294,12 @@ class EAEStandIn:
                         s[base] = math.nan
                 for (name, vt), dv in zip(OUT2, await c.read_attributes(out2_nodes)):    # second OPCUA_READ
                     s[OUT2_KEY[name]] = dv.Value.Value
+                s.update(Qpump=dev.q_pump, P_disch=dev.p_disch, DEC_POS=dev.dec_pos)
+                s.update({f"RUN{i + 1}": dev.running[i] for i in range(N)})
+                s.update({f"AVAIL{i + 1}": not dev.tripped[i] for i in range(N)})
+                s.update({f"SUMP_RUN{i + 1}": dev.sump_running[i] for i in range(2)})
+                s.update({f"SUMP_AVAIL{i + 1}": not dev.sump_failed[i] for i in range(2)})
+                s.update({f"SPIG_FB{i + 1}": dev.spig_fb[i] for i in range(4)})
                 for what in FAULT_TYPES:                # crew repaired it on the last step: reset the block
                     if s.pop("REP_" + what):
                         site.repaired(what)
@@ -241,20 +311,22 @@ class EAEStandIn:
                 s["slurry_on"] = ext["slurry"] > 0
                 site.status(s)
                 cmd, info = site.scan(s, rec)
+                w = dev.step(cmd, ext["slurry"] > 0, s["LEVEL_TRUE"], dict(
+                    pump_trip=s["FLT_TRIP"], valve_closed=s["FLT_VALVE"], decant=s["FLT_DECANT"],
+                    spigots=[s[f"FLT_SPIG{i + 1}"] for i in range(4)], sumps=[s[f"FLT_SUMP{i + 1}"] for i in range(2)]))
                 fb = getattr(site.ctl, "fb", None)
                 vals = [k, ext["rain_mm_h"], ext["evap_mm_d"], ext["demand"], ext["slurry"]] + \
-                       cmd["run"] + cmd["speed"] + [cmd["makeup"], cmd["q_set"], site.h_last, site.cap,
-                                                    fb.MODE if fb else 0, fb.ALARMS if fb else 0,
-                                                    max(info["score"], 0.0), max(info["band"], 0)]
+                       w["run"] + [w["q_pump"], w["p_disch"], w["q_makeup"], cmd["q_set"], site.h_last, site.cap,
+                                   fb.MODE if fb else 0, fb.ALARMS if fb else 0,
+                                   max(info["score"], 0.0), max(info["band"], 0)]
                 await c.write_values(in_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals, IN)])
                 oi = site.optimizer_inputs()
-                vals2 = [ext.get("phase", 0)] + list(cmd["spig"]) + [cmd["dec_pos"]] + list(cmd["sump_run"]) + \
-                        [cmd["treat_pos"], oi["phase"], oi.get("h_sp", p.h_op), oi.get("mol", p.mol_op),
+                vals2 = [ext.get("phase", 0)] + w["spig"] + [w["dec_pos"], w["q_dec"]] + w["sump_run"] + \
+                        [w["q_sump"], w["q_treat"], oi["phase"], oi.get("h_sp", p.h_op), oi.get("mol", p.mol_op),
                          oi.get("q_ff", 0.0), oi.get("opt_on", True), site.word2,
                          site.surv.STATUS_WORD if not site.manual else 0,
                          site.elog.COUNT if not site.manual else 0]
-                await c.write_values(in2_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals2, IN2)])   # second OPCUA_WRITE
-                await model_obj.call_method(step_id)
+                await c.write_values(in2_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals2, IN2)])   # second OPCUA_WRITE: the model steps
                 if on_scan:
                     on_scan(k, s, cmd, info)
                 if speed:
@@ -271,77 +343,72 @@ def build(scn, strategy="predictive", record=None, days=None):
     cfg, p, wx, model, site = make(scn, strategy, weather_csv=record)
     days = days or getattr(wx, "days", 14)
     data = datalist.build(wx, int(days * 86400 / p.dt), p.dt)
-    return cfg, p, model, site, data
+    return dict(scn=scn, cfg=cfg, p=p, model=model, site=site, data=data)
 
 
 async def _check(scn, strategy, days, port):
     _quiet()
     url = f"opc.tcp://127.0.0.1:{port}/ossara/model"
-    cfg, p, model, site, data = build(scn, strategy, days=days)
-    server = ModelServer(model, scn, url, cfg)
+    # the server opens on another run, as after a finished one: EAE's Start call has to bring up the right one
+    start = next((k for k, v in nodes.RUNS.items() if v == scn), None) if strategy == "predictive" else None
+    run = build(scn, strategy, days=days)
+    server = ModelServer(url, build("S1_design_storm", days=1) if start else run)
+    if scn in DEMOS:
+        server.ready = {scn: build(scn)}                # as _serve does
     await server.start()
     rows = []
     try:
-        standin = EAEStandIn(p, data, site, url)
+        standin = EAEStandIn(run["p"], run["data"], run["site"], url, start)
 
         def on_scan(k, s, cmd, info):
-            rows.append(model.plant.log[-1] + (info["mode"], int(info["pending"]), ";".join(info["alarms"]),
-                                               round(info["score"], 2), info["band"]))
+            rows.append(server.model.plant.log[-1] + (info["mode"], int(info["pending"]), ";".join(info["alarms"]),
+                                                      round(info["score"], 2), info["band"]))
         await standin.run(on_scan=on_scan)
     finally:
         await server.stop()
-    return metrics(scn, strategy, p, model.plant, site, rows), rows
+    return None if scn in DEMOS else metrics(scn, strategy, run["p"], server.model.plant, run["site"], rows), rows
 
 
 def check(scn="S2_extreme_storm", strategy="predictive", days=14, port=48410):
     return asyncio.run(_check(scn, strategy, days, port))
 
 
-async def _serve(scn, record, port, days, out_csv):
+async def _serve(port, out_dir, scn, record, days, host):
     _quiet()
-    url = f"opc.tcp://0.0.0.0:{port}/ossara/model"
-    cfg, p, model, site, data = build(scn, "predictive", record=record, days=days)
-    server = ModelServer(model, scn if not record else record, url, cfg)
+    out_csv = f"{out_dir}/eae_run_{scn}.csv" if record else None
+    server = ModelServer(f"opc.tcp://{host}:{port}/ossara/model", build(scn, record=record, days=days), out_dir, out_csv)
+    server.ready = {scn: build(scn) for scn in DEMOS}   # a demo needs the days before its start: done once, here
     idx = await server.start()
-    print(f"Python model OPC UA server: opc.tcp://<this-pc>:{port}/ossara/model   (security None, anonymous)")
-    print(f"namespace {NS} = index {idx}; nodes like ns={idx};s=Model.Out.L1, method ns={idx};s=Model.Step")
-    print(f"scenario {scn if not record else record}: {len(data)} steps in the data list. Waiting for EAE... "
-          "Ctrl+C to stop.")
-    last = -1
+    print(f"pond model and planner ready: opc.tcp://{host}:{port}/ossara/model   (security None, anonymous)")
+    print(f"namespace {NS} = index {idx}. Waiting for EAE, which starts the run (Model.Start_...).", flush=True)
+    last = 0
     try:
         while True:
             await asyncio.sleep(2)
-            if server.steps != last:
-                last = server.steps
-                l = model.plant.log[-1] if model.plant.log else None
-                if l:
-                    print(f"step {server.steps:5d}  day {l[0]:6.2f}  level {l[1]:.2f} m  pumps {l[14]}  "
-                          f"flow {l[5]:.2f} m3/s  tank {100 * l[11]:.0f} %  data mismatches {model.data_mismatch}",
-                          flush=True)
-            if server.steps >= len(data):
-                print("End of the data list reached.")
-                break
+            if server.steps // 12 != last and server.model.plant.log:
+                last, l = server.steps // 12, server.model.plant.log[-1]
+                print(f"{server.name}  step {server.steps:5d}/{server.n_steps}  day {l[0]:6.2f}  level {l[1]:.2f} m  "
+                      f"pumps {l[14]}  flow {l[5]:.2f} m3/s  data mismatches {server.model.data_mismatch}  unread {server.unread}", flush=True)
     finally:
-        save_record(server.record, out_csv)
-        print(f"{server.steps} steps recorded in {out_csv}. Compare with: python run_demo.py --compare-eae "
-              f"{out_csv} --live-scenario {scn}")
         await server.stop()
 
 
-def serve(scn="S2_extreme_storm", record=None, port=48410, days=None, out_csv="results/eae_run.csv"):
+def serve_forever(port=48410, out_dir="results", scn="S2_extreme_storm", record=None, days=None, host="127.0.0.1"):
+    """The model server: one process that waits for EAE. Nothing has to be started or stopped between runs."""
     try:
-        asyncio.run(_serve(scn, record, port, days, out_csv))
+        asyncio.run(_serve(port, out_dir, scn, record, days, host))
     except KeyboardInterrupt:
         print("stopped")
 
 
 async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
     _quiet()
-    cfg, p, model, site, data = build(scn, "predictive", record=record, days=days)
-    server = None
+    run = build(scn, "predictive", record=record, days=days)
+    p, site, server = run["p"], run["site"], None
+    start = next((k for k, v in nodes.RUNS.items() if v == scn), None) if not (rehearse_port or record or days) else None
     if rehearse_port:                                   # model server in the same process (rehearsal)
         url = f"opc.tcp://127.0.0.1:{rehearse_port}/ossara/model"
-        server = ModelServer(model, scn, url, cfg)
+        server = ModelServer(url, run, out_csv=out_csv)
         await server.start()
 
     def on_scan(k, s, cmd, info):
@@ -352,12 +419,9 @@ async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
                   f"{info['mode']:<13s} inspect {['GREEN', 'YELLOW', 'ORANGE', 'RED'][max(info['band'], 0)]:<6s} "
                   f"{','.join(a for a in info['alarms'] if a not in ('PP_AMBER',))}", flush=True)
     try:
-        await EAEStandIn(p, data, site, url).run(speed=speed, on_scan=on_scan)
+        await EAEStandIn(p, run["data"], site, url, start).run(speed=speed, on_scan=on_scan)
     finally:
         if server:
-            if out_csv:
-                save_record(server.record, out_csv)
-                print(f"{server.steps} steps recorded in {out_csv}")
             await server.stop()
 
 
@@ -390,7 +454,7 @@ def compare(record_csv, scn, record=None, operator_delay_h=None):
         got = list(csv.DictReader(f))
     n = len(got)
     over = None if operator_delay_h is None else dict(operator_delay_h=operator_delay_h)
-    r, rows, plant, site = run_full(scn, "predictive", days=n * 300 / 86400, overrides=over, weather_csv=record)
+    r, rows, plant, site = run_full(scn, "predictive", days=(DEMOS[scn][1] if scn in DEMOS else 0) + n * 300 / 86400, overrides=over, weather_csv=record)
     d_level = max(abs(float(g["level_m"]) - row[1]) for g, row in zip(got, rows))
     d_qset = max(abs(float(g["q_set"]) - row[6]) for g, row in zip(got, rows))
     got_modes = [MODE_NAME[int(g["mode"])] for g in got]

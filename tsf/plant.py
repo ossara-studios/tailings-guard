@@ -5,6 +5,9 @@ Each 5-minute step takes:
     tailings water to the pond (m3/s), life stage (0 operation, 1 care & maintenance, 2 closure, 3 post-closure);
   - commands from EAE: reclaim pumps (run/speed), make-up valve, discharge spigots, decant valve, seepage sump
     pumps, treatment feed valve. Only pumps and valves: that is what a tailings facility's water is managed with.
+The pumps, valves and spigots themselves are in devices.py (EAE blocks eae/fb/*Device.st): they turn the commands
+into flows, and `Plant.process` moves the water with those flows. Offline `Plant.step` runs both; live, EAE runs the
+devices and the model server only the process.
 It returns what the field instruments would read. Faults model the "routine slips" (a blocked spigot, a failed
 sump pump, a partly blocked decant, piping, a pore-pressure creep, a blocked spillway) as well as sensor and pump
 faults, a closed discharge valve and earthquakes.
@@ -14,6 +17,7 @@ Pore pressure, seepage and the beach are stand-ins (simple, labelled), NOT geote
 import math
 import random
 
+from .devices import Devices
 from .params import P
 
 LOG_HEADER = ["day", "level_m", "freeboard_m", "beach_m", "ru", "q_pump", "q_set", "demand",
@@ -60,28 +64,21 @@ class Plant:
         self.pga = 0.0                                      # accelerometer reading for the last step
         self.cp = self.cp0 = p.cp_init if cp0 is None else cp0
         self.tank = self.tank0 = p.tank_init * p.tank_cap
-        self.tripped = [False] * p.n_pumps
-        op = phase0 == 0
-        self.running = [op and i == 0 for i in range(p.n_pumps)]   # operating: lead pump supplying the plant
-        self.q_act = p.demand_mean if op else 0.0
-        self.p_disch = p.static_kpa + p.friction_k * self.q_act ** 2 if op else 0.0
+        self.dev = Devices(p)
+        self.dev.start(phase0)                              # operating: lead pump supplying the plant
+        self.q_act = self.dev.q_pump
         self.rnd = random.Random(seed)                      # existing instruments
         self.rnd2 = random.Random(seed + 1000)              # new instruments (separate stream)
         self.stuck_val = None
         self.log = []
         self._trip_done = self._eq_done = False
+        self.repair_due = {}                                # fault -> time the crew will have repaired it (Crew)
         # new equipment state
         self.beach_dep = 0.0                                # m deposition effect on the beach
-        self.spig_flow = [False] * 4                        # spigots actually discharging
-        self.spig_blocked = [False] * 4
         self.wall_share = 0.5
         self.beach_survey = p.beach(self.h)                 # last daily survey reading
         self.sump = self.sump0 = 0.3 * p.sump_cap
-        self.sump_running = [False, False]
-        self.sump_failed = [False, False]
         self.piping = 0.0                                   # relative extra seepage from internal erosion
-        self.dec_blocked = 0.0
-        self.dec_pos = 0.0
         self.q_dec = self.q_seep = self.q_sump = self.q_treat = self.q_spill = 0.0
         self.spill_blocked = 0.0
         self.treated_today = 0.0
@@ -117,14 +114,19 @@ class Plant:
     def repair(self, name):
         """A crew on site clears a fault (blocked spigot, failed sump pump, decant or spillway debris, drain)."""
         self.repaired.add(name)
-        if name == "spigot_block":
-            self.spig_blocked = [False] * 4
-        if name == "sump_pump_fail":
-            self.sump_failed = [False, False]
-        if name == "decant_block":
-            self.dec_blocked = 0.0
         if name == "spillway_block":
             self.spill_blocked = 0.0
+
+    def device_faults(self):
+        """What is broken on the pumps, valves and spigots in the coming step (time self.t). A repair the crew
+        finishes by then counts, so EAE's device blocks see it on the same step as an offline run."""
+        f, t = self.f, self.t
+        on = lambda name: self._active(name) and not self.repair_due.get(name, 1e18) <= t
+        trip = f.pump_trip is not None and t >= f.pump_trip and not self._trip_done
+        return dict(pump_trip=f.pump_trip_n if trip else 0, valve_closed=self.valve_is_closed(),
+                    decant=f.decant_block_frac if on("decant_block") else 0.0,
+                    spigots=[on("spigot_block") and i in f.spigot_ids for i in range(4)],
+                    sumps=[on("sump_pump_fail") and i in f.sump_pump_ids for i in range(2)])
 
     def turbidity(self):
         """Fines carried by the seepage: grows with internal erosion, clears once a filter is placed (repair)."""
@@ -153,87 +155,66 @@ class Plant:
         s = dict(t=self.t, L1=l1, L2=l2,
                  PP1=ppw + self.rnd.gauss(0, 0.5), PP2=ppw + self.rnd.gauss(0, 0.5),
                  PP3=self.pp_found + self.rnd.gauss(0, 0.5),
-                 Qpump=self.q_act, P_disch=self.p_disch, PGA=self.pga,
+                 Qpump=self.q_act, P_disch=self.dev.p_disch, PGA=self.pga,
                  tank_frac=self.tank / p.tank_cap, cp_frac=self.cp / p.cp_cap)
         for i in range(p.n_pumps):
-            s[f"RUN{i + 1}"] = self.running[i]
-            s[f"AVAIL{i + 1}"] = not self.tripped[i]
+            s[f"RUN{i + 1}"] = self.dev.running[i]
+            s[f"AVAIL{i + 1}"] = not self.dev.tripped[i]
         r = self.rnd2
         turb = self.turbidity()
         s.update(SEEP_FLOW=max(self.q_seep * (1 + r.gauss(0, 0.03)), 0.0), TURB=max(turb + r.gauss(0, 0.5), 0.0),
                  SUMP_FRAC=self.sump / p.sump_cap, DEC_FLOW=max(self.q_dec * (1 + r.gauss(0, 0.02)), 0.0),
-                 DEC_POS=self.dec_pos, BEACH_SURVEY=self.beach_survey, TREAT_FLOW=self.q_treat,
+                 DEC_POS=self.dev.dec_pos, BEACH_SURVEY=self.beach_survey, TREAT_FLOW=self.q_treat,
                  TREATED_TODAY=self.treated_today, SPILL_FLOW=self.q_spill, PHASE_NOW=self.phase,
                  SLURRY_ON=self.slurry_now)
         for i in range(2):
-            s[f"SUMP_RUN{i + 1}"] = self.sump_running[i]
-            s[f"SUMP_AVAIL{i + 1}"] = not self.sump_failed[i]
+            s[f"SUMP_RUN{i + 1}"] = self.dev.sump_running[i]
+            s[f"SUMP_AVAIL{i + 1}"] = not self.dev.sump_failed[i]
         for i in range(4):
-            s[f"SPIG_FB{i + 1}"] = self.spig_flow[i]
+            s[f"SPIG_FB{i + 1}"] = self.dev.spig_fb[i]
+        flt = self.device_faults()                          # for EAE's device blocks, not instruments
+        s.update(LEVEL_TRUE=self.h, FLT_TRIP=flt["pump_trip"], FLT_VALVE=flt["valve_closed"], FLT_DECANT=flt["decant"])
+        for i in range(4):
+            s[f"FLT_SPIG{i + 1}"] = flt["spigots"][i]
+        for i in range(2):
+            s[f"FLT_SUMP{i + 1}"] = flt["sumps"][i]
         return s
 
     def step(self, cmd, ext):
         """cmd: run, speed (reclaim pumps), makeup (0-1), q_set (log), spig (4 bools), dec_pos (0-1),
         sump_run (2 bools), treat_pos (0-1).  ext: rain_mm_h, evap_mm_d, demand, slurry, phase."""
+        flt = self.device_faults()
+        if "spigot_block" not in self.effect and ext["slurry"] > 0 and \
+                any(on and bad for on, bad in zip(cmd.get("spig", [True, False, True, False]), flt["spigots"])):
+            self.effect["spigot_block"] = self.t
+        self.process(self.dev.step(cmd, ext["slurry"] > 0, self.h, flt), ext)
+
+    def process(self, flow, ext):
+        """The water, the wall and the beach for one step. flow: what the devices did (Devices.step)."""
         p, dt, f = self.p, self.p.dt, self.f
+        self.flow = flow
         phase = int(ext.get("phase", 0))
         self.phase = phase
         self.slurry_now = ext["slurry"] > 0
 
         # --- faults that act at a moment in time ---
-        if f.pump_trip is not None and self.t >= f.pump_trip and not self._trip_done:
-            order = [i for i in range(p.n_pumps) if self.running[i]] + \
-                    [i for i in range(p.n_pumps) if not self.running[i]]
-            for i in order[:f.pump_trip_n]:
-                self.tripped[i] = True
+        if f.pump_trip is not None and self.t >= f.pump_trip:
             self._trip_done = True
         self.pga = 0.0
         if f.earthquake is not None and self.t >= f.earthquake and not self._eq_done:
             self.pga, self._eq_done = f.pga_g, True
             self.eq_excess += p.eq_kpa_per_g * f.pga_g
-        if self._active("spigot_block"):
-            for i in f.spigot_ids:
-                self.spig_blocked[i] = True
-        if self._active("sump_pump_fail"):
-            for i in f.sump_pump_ids:
-                self.sump_failed[i] = True
-        if self._active("decant_block"):
-            self.dec_blocked = f.decant_block_frac
         if self._active("spillway_block"):
             self.spill_blocked = f.spillway_block_frac
         if self._active("piping"):
             self.piping = min(self.piping + f.piping_per_day * dt / 86400, 3.0)
         if self._active("pp_creep"):
             self.pp_creep += f.pp_creep_kpa_d * dt / 86400
-
-        # --- reclaim pump station ---
-        q = 0.0
-        for i in range(p.n_pumps):
-            self.running[i] = bool(cmd["run"][i]) and not self.tripped[i]
-            if self.running[i]:
-                q += min(max(cmd["speed"][i], p.pump_min_speed), 1.0) * p.pump_cap
-        any_run = any(self.running)
-        if self.h <= p.h_min:                                # physical dry-run: no suction
-            q = 0.0
-        if self.valve_is_closed():
-            q = 0.0
-            self.p_disch = p.shutoff_kpa if any_run else 0.0
-        else:
-            self.p_disch = (p.static_kpa + p.friction_k * q * q) if any_run else 0.0
-
-        # --- decant tower (gravity, to the contingency / closure pond) ---
-        self.dec_pos = min(max(cmd.get("dec_pos", 0.0), 0.0), 1.0)
-        q_dec = self.dec_pos * p.dec_k * math.sqrt(max(self.h - p.dec_inlet, 0.0)) * (1.0 - self.dec_blocked)
+        q, q_dec = flow["q_pump"], flow["q_dec"]             # reclaim pumps, decant (to the contingency pond)
 
         # --- seepage to the toe sump, sump pumps back to the pond ---
         q_seep = self.expected_seep(self.h) * (1.0 + self.piping)
-        q_sump = 0.0
-        sr = cmd.get("sump_run", [False, False])
-        for i in range(2):
-            self.sump_running[i] = bool(sr[i]) and not self.sump_failed[i]
-            if self.sump_running[i]:
-                q_sump += p.sump_pump_cap
-        q_sump = min(q_sump, self.sump / dt + q_seep)
+        q_sump = min(flow["q_sump"], self.sump / dt + q_seep)
         self.sump += (q_seep - q_sump) * dt
         if self.sump > p.sump_cap:                           # sump overflows to the environment
             self.sump_overflow += self.sump - p.sump_cap
@@ -264,11 +245,7 @@ class Plant:
         self.eq_excess -= self.eq_excess * dt / (p.tau_eq_h * 3600)
 
         # --- deposition: tailings through the open, unblocked spigots shape the beach ---
-        sp = cmd.get("spig", [True, False, True, False])
-        flowing = [bool(sp[i]) and not self.spig_blocked[i] for i in range(4)]
-        if "spigot_block" not in self.effect and ext["slurry"] > 0 and any(sp[i] and self.spig_blocked[i] for i in range(4)):
-            self.effect["spigot_block"] = self.t
-        self.spig_flow = flowing if ext["slurry"] > 0 else [False] * 4
+        flowing = flow["spig"]
         n = sum(flowing)
         if ext["slurry"] > 0:
             self.wall_share = (sum(flowing[i] for i in WALL) / n) if n else 0.5
@@ -283,7 +260,7 @@ class Plant:
             to_tank = 0.0                                    # no plant running: pumped water goes to the pond
         to_cp = q - to_tank
         self.cp += (to_cp + q_dec) * dt
-        q_treat = min(min(max(cmd.get("treat_pos", 0.0), 0.0), 1.0) * p.treat_cap, self.cp / dt)
+        q_treat = min(flow["q_treat"], self.cp / dt)
         self.cp -= q_treat * dt
         if self.cp > p.cp_cap:                               # contingency pond overflows: untreated release
             self.cp_spill += self.cp - p.cp_cap
@@ -292,7 +269,7 @@ class Plant:
         if phase == 0:
             ret = min(p.cp_return_max * min(max((p.cp_return_below - tank_frac) / 0.1, 0.0), 1.0), self.cp / dt)
         self.cp -= ret * dt
-        mk = min(max(cmd["makeup"], 0.0), 1.0) * p.makeup_max
+        mk = flow["q_makeup"]
         avail = self.tank / dt + to_tank + ret + mk
         draw = min(demand, avail)
         self.tank += (to_tank + ret + mk - draw) * dt
@@ -338,9 +315,9 @@ class Plant:
         self.min_free = min(self.min_free, free)
         ru = self.ru()
         self.max_ru = max(self.max_ru, ru)
-        self.log.append((self.t / 86400, self.h, free, self.beach(), ru, q, cmd.get("q_set", 0.0), demand,
-                         runoff, mk, self.cp, self.tank / p.tank_cap, self.p_disch,
-                         self.pp_found / p.pp_ref_found, sum(self.running),
+        self.log.append((self.t / 86400, self.h, free, self.beach(), ru, q, flow["q_set"], demand,
+                         runoff, mk, self.cp, self.tank / p.tank_cap, flow["p_disch"],
+                         self.pp_found / p.pp_ref_found, sum(flow["run"]),
                          phase, q_dec, q_seep, self.sump / p.sump_cap, self.turbidity(),
                          q_treat, q_spill, self.beach_dep, self.V, self.wall_share))
         self.t += dt
