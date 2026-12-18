@@ -1,4 +1,4 @@
-node id (ns = index of urn:ossara:tsf),type,EAE direction,EAE pin / use
+node id (ns = index of urn:tailingsguard:tsf),type,EAE direction,EAE pin / use
 ns=2;s=Model.Out.SimTime,Double,OPCUA_READ #1,"LifecycleManager LCM.T, PumpStation PUMPS.T, TSF_WaterControl TSF.T, DepositionControl DEPOSIT.T, InspectionScheduler INSP.T, EventLog EVENTS.T"
 ns=2;s=Model.Out.Level,Double,OPCUA_READ #1,"PumpsDevice RECLAIM.H, DecantDevice DECVALVE.H (true pond level: device blocks only, the control logic uses L1 and L2)"
 ns=2;s=Model.Out.L1,Double,OPCUA_READ #1,TSF_WaterControl TSF.L1

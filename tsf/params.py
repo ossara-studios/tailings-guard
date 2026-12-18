@@ -1,4 +1,4 @@
-"""Parameters for the Ossara tailings storage facility (TSF) demo.
+"""Parameters for the TailingsGuard tailings storage facility (TSF) demo.
 
 All values are ASSUMPTIONS for a generic 50,000 t/day arid copper mine, not site data.
 On a real site the dam-safety limits come from the engineer of record (EOR / RTFE).

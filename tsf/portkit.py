@@ -111,7 +111,7 @@ def write_nodes(path):
                  "Rec.P90": "HMI display (p90 peak level of the plan, m)"})
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["node id (ns = index of urn:ossara:tsf)", "type", "EAE direction", "EAE pin / use"])
+        w.writerow(["node id (ns = index of urn:tailingsguard:tsf)", "type", "EAE direction", "EAE pin / use"])
         for folder, spec, direction in (("Out", OUT, "OPCUA_READ #1"), ("Rec", REC, "OPCUA_READ #1"),
                                         ("Out", OUT2, "OPCUA_READ #2"), ("In", IN, "OPCUA_WRITE #1"),
                                         ("In", IN2, "OPCUA_WRITE #2"), ("Fault", FAULT, "OPCUA_WRITE (HMI buttons)"),

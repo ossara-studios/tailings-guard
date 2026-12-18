@@ -97,7 +97,7 @@ def frame(title, active, snap, scenario_note):
     ax.set_ylim(0, 90)
     ax.axis("off")
     ax.add_patch(Rectangle((0, 84), 160, 6, color="#d4d4d0", lw=0))
-    ax.text(2, 87, "TAILINGS GUARD", fontsize=13, weight="bold", color=INK, va="center")
+    ax.text(2, 87, "TailingsGuard", fontsize=13, weight="bold", color=INK, va="center")
     ax.text(25, 87, title, fontsize=13, color=INK, va="center")
     stage = STAGE_LBL[max(snap["phase"], 0)]
     ax.text(100, 87, f"Stage: {stage}", fontsize=11, color=INK, va="center", weight="bold")

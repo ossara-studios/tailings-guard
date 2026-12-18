@@ -11,10 +11,10 @@ from xml.sax.saxutils import quoteattr
 from . import eae_project
 from .nodes import OUT, REC, OUT2, IN, IN2
 
-URL = "opc.tcp://127.0.0.1:48410/ossara/model"
-EAE_NS = 1                       # EAE's own index for urn:ossara:tsf (first one added to CONNECT): nsdi=, not ns=, which is the server's
+URL = "opc.tcp://127.0.0.1:48410/tailingsguard/model"
+EAE_NS = 1                       # EAE's own index for urn:tailingsguard:tsf (first one added to CONNECT): nsdi=, not ns=, which is the server's
 OLD = {"STEP_CALL", "OK_STEP_CALL", "RETRY_STEP_CALL", "PAUSE"}                                     # blocks of earlier installs
-RETIRED = {"HighLevelInterlock"}                     # Ossara block types an earlier install wrote; removed on install
+RETIRED = {"HighLevelInterlock"}                     # TailingsGuard block types an earlier install wrote; removed on install
 LIB, STD, MAIN = "Standard.OPCUAClient", "IEC61499.Standard", eae_project.NAMESPACE
 SITE = {"Z1": {"CATCH": "1500000.0"}, "B1": {"CATCH": "3000000.0"}, "C1": {"CATCH": "34000000.0"}}
 T = {"Double": "LREAL", "Boolean": "BOOL"}
@@ -33,6 +33,7 @@ def _hash(generic):
 
 
 def _id(*names):
+    # the salt is the product's first name: kept, so a reinstall keeps the IDs of earlier installs
     return hashlib.sha256("/".join(("ossara-app",) + names).encode()).hexdigest()[:16].upper().lstrip("0")
 
 
@@ -159,7 +160,7 @@ def _client(path, uid, connect):
         '<OpcUaClientComplexObject xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">', f'  <OpcUaClientComplexObject UID="{uid}">',
         f'    <OpcUaAttribute Name="Namespaces" Value="" Locked="false" MaxOccurs="10" Context="{connect}" SubItems="ns0;ns1">',
-        a("ns1", "'urn:ossara:tsf'", " " * 6), "    </OpcUaAttribute>",
+        a("ns1", "'urn:tailingsguard:tsf'", " " * 6), "    </OpcUaAttribute>",
         f'    <OpcUaAttribute Name="SecurityConfiguration" Locked="false" MaxOccurs="0" Context="{connect}" SubItems="">',
         a("SecurityPolicy", "None", " " * 6), a("SecurityMode", "None", " " * 6),
         a("AuthenticationMode", "Anonymous", " " * 6), "    </OpcUaAttribute>", "  </OpcUaClientComplexObject>",
@@ -189,6 +190,46 @@ OFFLINE = ('<?xml version="1.0" encoding="utf-8"?>\n<OfflineParameterModel xmlns
            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" IsDefaultEventSelectionDialogsHidden="0" />')
 
 
+SIM_PORT, SIM_PORT_FREE = 51499, 51599            # Runtime Simulation's port, and the one used if a Soft dPAC service has it
+
+
+def _sim_port(device_folder):
+    """Moves Runtime Simulation to 51599 when 51499 is taken (an installed Soft dPAC service listens there). Returns the port."""
+    import socket
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        taken = s.connect_ex(("127.0.0.1", SIM_PORT)) == 0
+    for f in device_folder.glob("*.Simulation.Binding.xml"):
+        t = f.read_text(encoding="utf-8-sig")
+        m = re.search(r'(<LogicalDeviceService ServiceId="F7C90C9D-BD8B-4D0B-B8DE-C659AF6EABCC" LogicalPort=")(\d+)"', t)
+        if m and taken and int(m.group(2)) == SIM_PORT:
+            f.write_text(t.replace(m.group(0), f'{m.group(1)}{SIM_PORT_FREE}"'), encoding="utf-8-sig")
+            return SIM_PORT_FREE
+        if m:
+            return int(m.group(2))
+    return None
+
+
+def _client_library(text):
+    """References Standard.OPCUAClient and switches on its client editor (Step 1, items 2 and 3), as the Studio would."""
+    if f'<Reference Include="{LIB}">' not in text:
+        found = sorted(Path(r"C:\ProgramData\CATLibraries\Shared").glob(LIB + "-*"))
+        version = found[-1].name.rpartition("-")[2] if found else "25.0.0.10"
+        ref = f'    <Reference Include="{LIB}">\n      <Version>{version}</Version>\n    </Reference>\n'
+        i = text.rfind("</Reference>\n")
+        if i < 0:
+            raise ValueError(f"add the library {LIB} in the Studio (Step 1, item 2)")
+        i += len("</Reference>\n")
+        text = text[:i] + ref + text[i:]
+    if "<ShowOpcUaClientEditor>True</ShowOpcUaClientEditor>" not in text:
+        if "<ShowOpcUaClientEditor>" in text:
+            text = re.sub(r"<ShowOpcUaClientEditor>\w*</ShowOpcUaClientEditor>",
+                          "<ShowOpcUaClientEditor>True</ShowOpcUaClientEditor>", text)
+        else:
+            text = text.replace("  </PropertyGroup>\n", "    <ShowOpcUaClientEditor>True</ShowOpcUaClientEditor>\n  </PropertyGroup>\n", 1)
+    return text
+
+
 def _register(folder, types):
     """Writes the block types and lists new ones in the project file, as importing their packages would."""
     proj = folder / "IEC61499.dfbproj"
@@ -206,6 +247,7 @@ def _register(folder, types):
         if kind == "Composite" and f'"{n}.composite.offline.xml"' not in text:
             (folder / f"{n}.composite.offline.xml").write_text(OFFLINE, encoding="utf-8-sig")
             items.append(f'    <None Include="{n}.composite.offline.xml">\n      <DependentUpon>{n}.fbt</DependentUpon>\n    </None>')
+    text = _client_library(text)
     if items:
         end = text.rindex("</Project>")
         text = text[:end] + "  <ItemGroup>\n" + "\n".join(items) + "\n  </ItemGroup>\n" + text[end:]
@@ -214,7 +256,7 @@ def _register(folder, types):
 
 
 def install(solution, label, **kw):
-    """Writes the network into a closed solution and refreshes the imported Ossara blocks; returns the files written.
+    """Writes the network into a closed solution and refreshes the imported TailingsGuard blocks; returns the files written.
     The application must be new or an earlier install: anything else in it is refused, not overwritten."""
     types = eae_project.load_types()
     types.update(eae_project.data_types(label, eae_project.data_rows(eae_project.DATA[label]), types))
@@ -235,6 +277,7 @@ def install(solution, label, **kw):
     _client(lay[0].with_suffix("") / "opcuaclient.xml", lay[0].parent.name, _id("app", "CONNECT"))
     _client(res[0].with_suffix("") / "opcuaclient.xml", res[0].parent.name, _id("res", "CONNECT"))
     _enable_client(res[0].parent)
+    _sim_port(res[0].parent)
     if "HMI" in net.fb:
         from . import eae_hmi
         eae_hmi.install_hmi(solution, _id("app", "HMI", "cat"))
