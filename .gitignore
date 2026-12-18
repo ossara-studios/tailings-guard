@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 # recorded runs (written by the model when EAE drives it)
 results/eae_run_*.csv
+# EAE build output (EAE makes it again on Build and Deploy)
+EAE_Solution/**/bin/
+EAE_Solution/**/obj/
+EAE_Solution/**/SnapshotCompiles/
+EAE_Solution/**/.obsolete/
+EAE_Solution/.vs/

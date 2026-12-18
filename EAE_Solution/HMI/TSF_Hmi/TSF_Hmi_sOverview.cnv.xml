@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mapping>
+  <EventInputs>
+    <Event Name="UPD">SimTime;Phase;PhaseAsked;DisplayMode;StatusWord;Alarms1;Alarms2;Level;Mol;Margin;Ru;Rain;Demand;QPump;QSet;Beach;RecQ;RecP90;RecRain72;PromptT;InspScore;InspBand;InspDueT;PDisch;TankFrac;CPFrac;QMakeup;MakeupPos;DecPos;QDec;QTreat;QSump;Flags1;Flags2</Event>
+  </EventInputs>
+  <EventOutputs />
+  <Inputs>
+    <Input Name="SimTime" Type="REAL" />
+    <Input Name="Phase" Type="REAL" />
+    <Input Name="PhaseAsked" Type="REAL" />
+    <Input Name="DisplayMode" Type="REAL" />
+    <Input Name="StatusWord" Type="REAL" />
+    <Input Name="Alarms1" Type="REAL" />
+    <Input Name="Alarms2" Type="REAL" />
+    <Input Name="Level" Type="REAL" />
+    <Input Name="Mol" Type="REAL" />
+    <Input Name="Margin" Type="REAL" />
+    <Input Name="Ru" Type="REAL" />
+    <Input Name="Rain" Type="REAL" />
+    <Input Name="Demand" Type="REAL" />
+    <Input Name="QPump" Type="REAL" />
+    <Input Name="QSet" Type="REAL" />
+    <Input Name="Beach" Type="REAL" />
+    <Input Name="RecQ" Type="REAL" />
+    <Input Name="RecP90" Type="REAL" />
+    <Input Name="RecRain72" Type="REAL" />
+    <Input Name="PromptT" Type="REAL" />
+    <Input Name="InspScore" Type="REAL" />
+    <Input Name="InspBand" Type="REAL" />
+    <Input Name="InspDueT" Type="REAL" />
+    <Input Name="PDisch" Type="REAL" />
+    <Input Name="TankFrac" Type="REAL" />
+    <Input Name="CPFrac" Type="REAL" />
+    <Input Name="QMakeup" Type="REAL" />
+    <Input Name="MakeupPos" Type="REAL" />
+    <Input Name="DecPos" Type="REAL" />
+    <Input Name="QDec" Type="REAL" />
+    <Input Name="QTreat" Type="REAL" />
+    <Input Name="QSump" Type="REAL" />
+    <Input Name="Flags1" Type="REAL" />
+    <Input Name="Flags2" Type="REAL" />
+  </Inputs>
+  <Outputs />
+</Mapping>

@@ -1,0 +1,272 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <PropertyGroup>
+    <ProjectGuid>{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}</ProjectGuid>
+    <ProjectTypeGuids>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <OutputType>Library</OutputType>
+    <RootNamespace>HMI</RootNamespace>
+    <AssemblyName>HMI</AssemblyName>
+    <ProjectType>HMI</ProjectType>
+    <HMILibraries>HMIBaseSymbols:</HMILibraries>
+    <Theme>DefaultLight:Default|DefaultLight</Theme>
+    <NxtVersion>25.0.0.0</NxtVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+    <CanvasLookAndFeel>Theme</CanvasLookAndFeel>
+    <CanvasSize>1280,900,1280,980,Default,True,140,30</CanvasSize>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Platform)' == 'AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RegisterForComInterop>False</RegisterForComInterop>
+    <GenerateSerializationAssemblies>Auto</GenerateSerializationAssemblies>
+    <BaseAddress>4194304</BaseAddress>
+    <FileAlignment>4096</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Platform)' == 'Windows' ">
+    <RegisterForComInterop>False</RegisterForComInterop>
+    <GenerateSerializationAssemblies>Auto</GenerateSerializationAssemblies>
+    <BaseAddress>4194304</BaseAddress>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <FileAlignment>4096</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <OutputPath>bin\$(Platform)\Debug\</OutputPath>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>Full</DebugType>
+    <Optimize>False</Optimize>
+    <CheckForOverflowUnderflow>True</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <OutputPath>bin\$(Platform)\Release</OutputPath>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>None</DebugType>
+    <Optimize>False</Optimize>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Verify' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>Full</DebugType>
+    <CheckForOverflowUnderflow>True</CheckForOverflowUnderflow>
+    <Optimize>False</Optimize>
+    <OutputPath>bin\$(Platform)\Verify\</OutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|Windows' ">
+    <DefineConstants>DEBUG%3bTRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|Windows' ">
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="CommunicationProfile">
+      <HintPath>CommunicationProfile</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="HMIBaseSymbols">
+      <HintPath>HMIBaseSymbols</HintPath>
+    </Reference>
+    <Reference Include="NxtControl.ComponentModel">
+      <HintPath>NxtControl.ComponentModel</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="NxtControl.GuiFramework">
+      <HintPath>NxtControl.GuiFramework</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SE.App2Base.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2Base.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2CommonProcess.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2CommonProcess.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2Conveying.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2Conveying.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2LiquidFood.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2LiquidFood.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2MMM.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2MMM.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2SingleLinePowerMonitoring.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2SingleLinePowerMonitoring.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2StateManagement.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2StateManagement.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.App2WWW.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.App2WWW.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.AppSequence.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>SE.AppSequence.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.DPAC.HMI">
+      <Version>25.0.0.15</Version>
+      <HintPath>SE.DPAC.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.FieldDevice.HMI">
+      <Version>25.0.0.21</Version>
+      <HintPath>SE.FieldDevice.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.HwCommon.HMI">
+      <Version>25.0.0.11</Version>
+      <HintPath>SE.HwCommon.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.IoATV.HMI">
+      <Version>25.0.0.19</Version>
+      <HintPath>SE.IoATV.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.IoNet.HMI">
+      <Version>25.0.0.3</Version>
+      <HintPath>SE.IoNet.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.IoTMx.HMI">
+      <Version>25.0.0.14</Version>
+      <HintPath>SE.IoTMx.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.IoX80.HMI">
+      <Version>25.0.0.14</Version>
+      <HintPath>SE.IoX80.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.ModbusGateway.HMI">
+      <Version>25.0.0.13</Version>
+      <HintPath>SE.ModbusGateway.HMI</HintPath>
+    </Reference>
+    <Reference Include="SE.ModEdgeIONTS.HMI">
+      <Version>25.0.0.19</Version>
+      <HintPath>SE.ModEdgeIONTS.HMI</HintPath>
+    </Reference>
+    <Reference Include="Standard.IoEtherNetIP.HMI">
+      <Version>25.0.0.15</Version>
+      <HintPath>Standard.IoEtherNetIP.HMI</HintPath>
+    </Reference>
+    <Reference Include="Standard.IoModbus.HMI">
+      <Version>25.0.0.20</Version>
+      <HintPath>Standard.IoModbus.HMI</HintPath>
+    </Reference>
+    <Reference Include="Standard.IoModbusSlave.HMI">
+      <Version>25.0.0.16</Version>
+      <HintPath>Standard.IoModbusSlave.HMI</HintPath>
+    </Reference>
+    <Reference Include="Standard.OPCUAClient.HMI">
+      <Version>25.0.0.10</Version>
+      <HintPath>Standard.OPCUAClient.HMI</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="Colors\ProjectColors.cs" />
+    <Compile Include="Colors\ProjectDrawingObjects.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Alarms\AlarmClasses.xml" />
+    <None Include="CanvasesResolutionList.xml" />
+    <None Include="Colors\Default.color.theme" />
+    <None Include="Colors\Default.do.theme" />
+    <None Include="Colors\DefaultLight.color.theme" />
+    <None Include="Colors\DefaultLight.do.theme" />
+    <None Include="Colors\ProjectColors.xml" />
+    <None Include="Colors\ProjectDrawingObjects.xml" />
+    <none Include="GeneralProperties\Properties.xml" />
+    <None Include="GraphicsList.xml" />
+    <None Include="ImageStorage\ImageStorage.xml" />
+    <none Include="Languages\neutral\Dictionary.Resources.xml" />
+    <none Include="Theme\Languages\neutral\Dictionary.Resources.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Alarms\AlarmClasses.xml" />
+    <EmbeddedResource Include="Alarms\SystemAlarmClasses.xml" />
+    <EmbeddedResource Include="Configurations\HistoryTrend.xml" />
+    <EmbeddedResource Include="Configurations\Journalling.xml" />
+    <EmbeddedResource Include="Configurations\TagValueEditor.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="TSF_Hmi\TSF_Hmi_sOverview.cnv.cs" />
+    <Compile Include="TSF_Hmi\TSF_Hmi_sOverview.cnv.Designer.cs">
+      <DependentUpon>TSF_Hmi_sOverview.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sOverview.cnv.xml">
+      <DependentUpon>TSF_Hmi_sOverview.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sOverview.cnv.resx">
+      <DependentUpon>TSF_Hmi_sOverview.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="Overview.cnv.cs">
+      <Canvas>true</Canvas>
+    </Compile>
+    <Compile Include="Overview.cnv.Designer.cs">
+      <DependentUpon>Overview.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Overview.cnv.resx">
+      <DependentUpon>Overview.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="TSF_Hmi\TSF_Hmi_sApproval.cnv.cs" />
+    <Compile Include="TSF_Hmi\TSF_Hmi_sApproval.cnv.Designer.cs">
+      <DependentUpon>TSF_Hmi_sApproval.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sApproval.cnv.xml">
+      <DependentUpon>TSF_Hmi_sApproval.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sApproval.cnv.resx">
+      <DependentUpon>TSF_Hmi_sApproval.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="Approval.cnv.cs">
+      <Canvas>true</Canvas>
+    </Compile>
+    <Compile Include="Approval.cnv.Designer.cs">
+      <DependentUpon>Approval.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Approval.cnv.resx">
+      <DependentUpon>Approval.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="TSF_Hmi\TSF_Hmi_sPumps.cnv.cs" />
+    <Compile Include="TSF_Hmi\TSF_Hmi_sPumps.cnv.Designer.cs">
+      <DependentUpon>TSF_Hmi_sPumps.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sPumps.cnv.xml">
+      <DependentUpon>TSF_Hmi_sPumps.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="TSF_Hmi\TSF_Hmi_sPumps.cnv.resx">
+      <DependentUpon>TSF_Hmi_sPumps.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="Pumps.cnv.cs">
+      <Canvas>true</Canvas>
+    </Compile>
+    <Compile Include="Pumps.cnv.Designer.cs">
+      <DependentUpon>Pumps.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Pumps.cnv.resx">
+      <DependentUpon>Pumps.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="TSF_Hmi\TSF_Hmi.def.cs" />
+    <Compile Include="TSF_Hmi\TSF_Hmi.event.cs" />
+    <None Include="TSF_Hmi\TSF_Hmi.Design.resx" />
+    <Compile Include="StartCanvas.cnv.cs" />
+    <Compile Include="StartCanvas.cnv.Designer.cs">
+      <DependentUpon>StartCanvas.cnv.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="StartCanvas.cnv.resx">
+      <DependentUpon>StartCanvas.cnv.cs</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Import Project="$(SharpDevelopBinPath)\SharpDevelop.Build.CSharp.targets" />
+</Project>

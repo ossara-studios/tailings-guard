@@ -1,0 +1,374 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Resource xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="4B4E277CB55BC6A6" Name="RES0" Type="EMB_RES_ECO" Namespace="Runtime.Management" x="800" y="800" Format="2.0" xmlns="https://www.se.com/LibraryElements">
+  <FBNetwork>
+    <FB ID="3829C02E1718B565" Name="INITIALIZE" Type="DPAC_FULLINIT" Namespace="SE.DPAC" x="860" y="100" />
+    <FB ID="49798E513BC2F2EC" Name="ECH_SEQ" Type="EVENTCHAINHEAD" Namespace="Runtime.Standard" x="1780" y="160">
+      <Parameter Name="$NAME" Value="'SEQ_INIT'" />
+      <Parameter Name="$INVERT" Value="FALSE" />
+    </FB>
+    <FB ID="C4CF62CB2931A1FB" Name="plcStart" Type="plcStart" Namespace="SE.App2Base" Mapping="58E97C64E94E96A2" x="400" y="400">
+    </FB>
+    <FB ID="D7445393F4CCC9A7" Name="CONNECT" Type="OPCUA_CONNECT_13434D741E95123C0" Namespace="Main" Mapping="FCDAE928421877F5" x="1400" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=1" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$ID" Value="'MODEL'" />
+      <Parameter Name="$URI" Value="'opc.tcp://127.0.0.1:48410/tailingsguard/model'" />
+    </FB>
+    <FB ID="5FBC8801B0C06B1F" Name="READ1" Type="OPCUA_READ_212D7971AB3CD1ABF" Namespace="Main" Mapping="FE89BD234FCF2BCB" x="4100" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=23;VALUE${CNTX}:LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,LREAL,LREAL,BOOL,BOOL,LREAL,LREAL" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$CONNECTION_ID" Value="'MODEL'" />
+      <Parameter Name="$ATTRIB_ID" Value="13" />
+      <Parameter Name="$NODE_ID1" Value="'nsdi=1;s=Model.Out.SimTime'" />
+      <Parameter Name="$NODE_ID2" Value="'nsdi=1;s=Model.Out.Level'" />
+      <Parameter Name="$NODE_ID3" Value="'nsdi=1;s=Model.Out.L1'" />
+      <Parameter Name="$NODE_ID4" Value="'nsdi=1;s=Model.Out.L2'" />
+      <Parameter Name="$NODE_ID5" Value="'nsdi=1;s=Model.Out.PP1'" />
+      <Parameter Name="$NODE_ID6" Value="'nsdi=1;s=Model.Out.PP2'" />
+      <Parameter Name="$NODE_ID7" Value="'nsdi=1;s=Model.Out.PP3'" />
+      <Parameter Name="$NODE_ID8" Value="'nsdi=1;s=Model.Out.PGA'" />
+      <Parameter Name="$NODE_ID9" Value="'nsdi=1;s=Model.Out.TankFrac'" />
+      <Parameter Name="$NODE_ID10" Value="'nsdi=1;s=Model.Out.CPFrac'" />
+      <Parameter Name="$NODE_ID11" Value="'nsdi=1;s=Model.Out.FltPumpTrip'" />
+      <Parameter Name="$NODE_ID12" Value="'nsdi=1;s=Model.Out.FltValveClosed'" />
+      <Parameter Name="$NODE_ID13" Value="'nsdi=1;s=Model.Out.L1_OK'" />
+      <Parameter Name="$NODE_ID14" Value="'nsdi=1;s=Model.Out.L2_OK'" />
+      <Parameter Name="$NODE_ID15" Value="'nsdi=1;s=Model.Out.PP1_OK'" />
+      <Parameter Name="$NODE_ID16" Value="'nsdi=1;s=Model.Out.PP2_OK'" />
+      <Parameter Name="$NODE_ID17" Value="'nsdi=1;s=Model.Out.PP3_OK'" />
+      <Parameter Name="$NODE_ID18" Value="'nsdi=1;s=Model.Rec.T'" />
+      <Parameter Name="$NODE_ID19" Value="'nsdi=1;s=Model.Rec.Q'" />
+      <Parameter Name="$NODE_ID20" Value="'nsdi=1;s=Model.Rec.Emergency'" />
+      <Parameter Name="$NODE_ID21" Value="'nsdi=1;s=Model.Rec.Infeasible'" />
+      <Parameter Name="$NODE_ID22" Value="'nsdi=1;s=Model.Rec.P90'" />
+      <Parameter Name="$NODE_ID23" Value="'nsdi=1;s=Model.Rec.FcRain72'" />
+    </FB>
+    <FB ID="9496A50ACF915D64" Name="READ2" Type="OPCUA_READ_152D062476F06D17A" Namespace="Main" Mapping="36372609C9B372CB" x="5700" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=21;VALUE${CNTX}:LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL,BOOL" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$CONNECTION_ID" Value="'MODEL'" />
+      <Parameter Name="$ATTRIB_ID" Value="13" />
+      <Parameter Name="$NODE_ID1" Value="'nsdi=1;s=Model.Out.SeepFlow'" />
+      <Parameter Name="$NODE_ID2" Value="'nsdi=1;s=Model.Out.Turb'" />
+      <Parameter Name="$NODE_ID3" Value="'nsdi=1;s=Model.Out.SumpFrac'" />
+      <Parameter Name="$NODE_ID4" Value="'nsdi=1;s=Model.Out.DecFlow'" />
+      <Parameter Name="$NODE_ID5" Value="'nsdi=1;s=Model.Out.BeachSurvey'" />
+      <Parameter Name="$NODE_ID6" Value="'nsdi=1;s=Model.Out.TreatFlow'" />
+      <Parameter Name="$NODE_ID7" Value="'nsdi=1;s=Model.Out.TreatedToday'" />
+      <Parameter Name="$NODE_ID8" Value="'nsdi=1;s=Model.Out.SpillFlow'" />
+      <Parameter Name="$NODE_ID9" Value="'nsdi=1;s=Model.Out.FltDecant'" />
+      <Parameter Name="$NODE_ID10" Value="'nsdi=1;s=Model.Out.FltSpig1'" />
+      <Parameter Name="$NODE_ID11" Value="'nsdi=1;s=Model.Out.FltSpig2'" />
+      <Parameter Name="$NODE_ID12" Value="'nsdi=1;s=Model.Out.FltSpig3'" />
+      <Parameter Name="$NODE_ID13" Value="'nsdi=1;s=Model.Out.FltSpig4'" />
+      <Parameter Name="$NODE_ID14" Value="'nsdi=1;s=Model.Out.FltSump1'" />
+      <Parameter Name="$NODE_ID15" Value="'nsdi=1;s=Model.Out.FltSump2'" />
+      <Parameter Name="$NODE_ID16" Value="'nsdi=1;s=Model.Out.RepSpigot'" />
+      <Parameter Name="$NODE_ID17" Value="'nsdi=1;s=Model.Out.RepSump'" />
+      <Parameter Name="$NODE_ID18" Value="'nsdi=1;s=Model.Out.RepDecant'" />
+      <Parameter Name="$NODE_ID19" Value="'nsdi=1;s=Model.Out.RepPiping'" />
+      <Parameter Name="$NODE_ID20" Value="'nsdi=1;s=Model.Out.RepPressure'" />
+      <Parameter Name="$NODE_ID21" Value="'nsdi=1;s=Model.Out.RepSpillway'" />
+    </FB>
+    <FB ID="F70AEA39A2079765" Name="WRITE1" Type="OPCUA_WRITE_151590FC88B307800" Namespace="Main" Mapping="A3F44B9BDD1ADDED" x="12600" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=18;VALUE${CNTX}:LREAL,LREAL,LREAL,LREAL,LREAL,BOOL,BOOL,BOOL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$CONNECTION_ID" Value="'MODEL'" />
+      <Parameter Name="$ATTRIB_ID" Value="13" />
+      <Parameter Name="$NODE_ID1" Value="'nsdi=1;s=Model.In.Step'" />
+      <Parameter Name="$NODE_ID2" Value="'nsdi=1;s=Model.In.Rain'" />
+      <Parameter Name="$NODE_ID3" Value="'nsdi=1;s=Model.In.Evap'" />
+      <Parameter Name="$NODE_ID4" Value="'nsdi=1;s=Model.In.Demand'" />
+      <Parameter Name="$NODE_ID5" Value="'nsdi=1;s=Model.In.Slurry'" />
+      <Parameter Name="$NODE_ID6" Value="'nsdi=1;s=Model.In.Run1'" />
+      <Parameter Name="$NODE_ID7" Value="'nsdi=1;s=Model.In.Run2'" />
+      <Parameter Name="$NODE_ID8" Value="'nsdi=1;s=Model.In.Run3'" />
+      <Parameter Name="$NODE_ID9" Value="'nsdi=1;s=Model.In.QPump'" />
+      <Parameter Name="$NODE_ID10" Value="'nsdi=1;s=Model.In.PDisch'" />
+      <Parameter Name="$NODE_ID11" Value="'nsdi=1;s=Model.In.QMakeup'" />
+      <Parameter Name="$NODE_ID12" Value="'nsdi=1;s=Model.In.QSet'" />
+      <Parameter Name="$NODE_ID13" Value="'nsdi=1;s=Model.In.EAELevel'" />
+      <Parameter Name="$NODE_ID14" Value="'nsdi=1;s=Model.In.EAECap'" />
+      <Parameter Name="$NODE_ID15" Value="'nsdi=1;s=Model.In.Mode'" />
+      <Parameter Name="$NODE_ID16" Value="'nsdi=1;s=Model.In.AlarmWord'" />
+      <Parameter Name="$NODE_ID17" Value="'nsdi=1;s=Model.In.InspScore'" />
+      <Parameter Name="$NODE_ID18" Value="'nsdi=1;s=Model.In.InspBand'" />
+    </FB>
+    <FB ID="67682DB0EEF5E1AC" Name="WRITE2" Type="OPCUA_WRITE_51AC3582FB7556EB" Namespace="Main" Mapping="CAA6D54CEDA4823D" x="14400" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=19;VALUE${CNTX}:LREAL,BOOL,BOOL,BOOL,BOOL,LREAL,LREAL,BOOL,BOOL,LREAL,LREAL,LREAL,LREAL,LREAL,LREAL,BOOL,LREAL,LREAL,LREAL" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$CONNECTION_ID" Value="'MODEL'" />
+      <Parameter Name="$ATTRIB_ID" Value="13" />
+      <Parameter Name="$NODE_ID1" Value="'nsdi=1;s=Model.In.Phase'" />
+      <Parameter Name="$NODE_ID2" Value="'nsdi=1;s=Model.In.Spig1'" />
+      <Parameter Name="$NODE_ID3" Value="'nsdi=1;s=Model.In.Spig2'" />
+      <Parameter Name="$NODE_ID4" Value="'nsdi=1;s=Model.In.Spig3'" />
+      <Parameter Name="$NODE_ID5" Value="'nsdi=1;s=Model.In.Spig4'" />
+      <Parameter Name="$NODE_ID6" Value="'nsdi=1;s=Model.In.DecPos'" />
+      <Parameter Name="$NODE_ID7" Value="'nsdi=1;s=Model.In.QDec'" />
+      <Parameter Name="$NODE_ID8" Value="'nsdi=1;s=Model.In.SumpRun1'" />
+      <Parameter Name="$NODE_ID9" Value="'nsdi=1;s=Model.In.SumpRun2'" />
+      <Parameter Name="$NODE_ID10" Value="'nsdi=1;s=Model.In.QSump'" />
+      <Parameter Name="$NODE_ID11" Value="'nsdi=1;s=Model.In.QTreat'" />
+      <Parameter Name="$NODE_ID12" Value="'nsdi=1;s=Model.In.EAEPhase'" />
+      <Parameter Name="$NODE_ID13" Value="'nsdi=1;s=Model.In.EAEHsp'" />
+      <Parameter Name="$NODE_ID14" Value="'nsdi=1;s=Model.In.EAEMol'" />
+      <Parameter Name="$NODE_ID15" Value="'nsdi=1;s=Model.In.EAEQff'" />
+      <Parameter Name="$NODE_ID16" Value="'nsdi=1;s=Model.In.EAEOptOn'" />
+      <Parameter Name="$NODE_ID17" Value="'nsdi=1;s=Model.In.AlarmWord2'" />
+      <Parameter Name="$NODE_ID18" Value="'nsdi=1;s=Model.In.StatusWord'" />
+      <Parameter Name="$NODE_ID19" Value="'nsdi=1;s=Model.In.EventCount'" />
+    </FB>
+    <FB ID="2F82FE0F8339BD5B" Name="BOTH_READ" Type="E_REND" Namespace="IEC61499.Standard" Mapping="9571689C61270663" x="5000" y="4200">
+    </FB>
+    <FB ID="E29E39B63C469428" Name="BOTH_WRITTEN" Type="E_REND" Namespace="IEC61499.Standard" Mapping="CDC0FAF28167B1D2" x="15800" y="4200">
+    </FB>
+    <FB ID="EC108E8248BA509B" Name="BOTH_DONE" Type="E_REND" Namespace="IEC61499.Standard" Mapping="1E6EDFEE01F7E1C2" x="16700" y="4200">
+    </FB>
+    <FB ID="859E9EF8404215CB" Name="START_RUN" Type="OPCUA_CALL_174AEF3D979959ADF" Namespace="Main" Mapping="FE9E5A6BFD00AD47" x="2700" y="400">
+      <Attribute Name="Configuration.GenericFBType.InterfaceParams" Value="Standard.OPCUAClient#CNTX:=0;CNTY:=0" />
+      <Parameter Name="$QI" Value="TRUE" />
+      <Parameter Name="$CONNECTION_ID" Value="'MODEL'" />
+      <Parameter Name="$OBJECT_ID" Value="'nsdi=1;s=Model'" />
+      <Parameter Name="$METHOD_ID" Value="'nsdi=1;s=Model.Start_S2_DEMO'" />
+    </FB>
+    <FB ID="505A170A7829F6F1" Name="DATA" Type="DataReplay_S2_DEMO" Namespace="Main" Mapping="617EE83242B43D19" x="7400" y="400">
+    </FB>
+    <FB ID="BBC3793C66B16C91" Name="SITE" Type="TSF_Site" Namespace="Main" Mapping="F67DEA66268BD1FF" x="8600" y="400">
+    </FB>
+    <FB ID="170166345C530647" Name="LIST_END" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="BC0C58DC9105E190" x="17600" y="400">
+    </FB>
+    <FB ID="B86754580A7269EE" Name="OK_START_RUN" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="67B1A0B5B684BFC4" x="2700" y="4200">
+    </FB>
+    <FB ID="58DEFA2E3CABA904" Name="RETRY_START_RUN" Type="E_DELAY" Namespace="IEC61499.Standard" Mapping="BDBC576899CDBC41" x="3400" y="4200">
+      <Parameter Name="$DT" Value="T#1s" />
+    </FB>
+    <FB ID="36A9AD2D3120C2CE" Name="OK_READ1" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="E7C89253821EAC62" x="4100" y="4200">
+    </FB>
+    <FB ID="9944A46ADFEB5008" Name="RETRY_READ1" Type="E_DELAY" Namespace="IEC61499.Standard" Mapping="6B135FCB33411206" x="4800" y="4200">
+      <Parameter Name="$DT" Value="T#1s" />
+    </FB>
+    <FB ID="DC63165B5AC2F109" Name="OK_READ2" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="715A904D12519668" x="5700" y="4200">
+    </FB>
+    <FB ID="7453C0D5DAA9FC83" Name="RETRY_READ2" Type="E_DELAY" Namespace="IEC61499.Standard" Mapping="BDBEDB02FD97CC9F" x="6400" y="4200">
+      <Parameter Name="$DT" Value="T#1s" />
+    </FB>
+    <FB ID="18E5E7293E0F31E1" Name="OK_WRITE1" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="A4668ACF2DC14249" x="12600" y="4200">
+    </FB>
+    <FB ID="99ABCAD01F35A76B" Name="RETRY_WRITE1" Type="E_DELAY" Namespace="IEC61499.Standard" Mapping="82B72578814F4ED9" x="13300" y="4200">
+      <Parameter Name="$DT" Value="T#1s" />
+    </FB>
+    <FB ID="BD672CA0E36FEEF6" Name="OK_WRITE2" Type="E_SWITCH" Namespace="IEC61499.Standard" Mapping="8E43DE33DEC7BEB5" x="14400" y="4200">
+    </FB>
+    <FB ID="24399F185434E514" Name="RETRY_WRITE2" Type="E_DELAY" Namespace="IEC61499.Standard" Mapping="5DDCE212D6AA36BB" x="15100" y="4200">
+      <Parameter Name="$DT" Value="T#1s" />
+    </FB>
+    <FB ID="CF43FFA3810C9DD" Name="HMI" Type="TSF_Hmi" Namespace="Main" Mapping="6674DA70F209EFE6" x="10600" y="400">
+    </FB>
+    <EventConnections>
+      <Connection Source="$START.COLD" Destination="$3829C02E1718B565.INIT" />
+      <Connection Source="$START.WARM" Destination="$3829C02E1718B565.INIT" />
+      <Connection Source="$START.ONLINECHANGE" Destination="$3829C02E1718B565.OC_RETRIGGER" />
+      <Connection Source="$3829C02E1718B565.INITO" Destination="$49798E513BC2F2EC.INIT" />
+      <Connection Source="$49798E513BC2F2EC.INITO" Destination="$49798E513BC2F2EC.TRIGGER" />
+      <Connection Source="$859E9EF8404215CB.CNF" Destination="$B86754580A7269EE.EI" />
+      <Connection Source="$B86754580A7269EE.EO0" Destination="$58DEFA2E3CABA904.START" />
+      <Connection Source="$58DEFA2E3CABA904.EO" Destination="$859E9EF8404215CB.REQ" />
+      <Connection Source="$5FBC8801B0C06B1F.CNF" Destination="$36A9AD2D3120C2CE.EI" />
+      <Connection Source="$36A9AD2D3120C2CE.EO0" Destination="$9944A46ADFEB5008.START" />
+      <Connection Source="$9944A46ADFEB5008.EO" Destination="$5FBC8801B0C06B1F.REQ" />
+      <Connection Source="$9496A50ACF915D64.CNF" Destination="$DC63165B5AC2F109.EI" />
+      <Connection Source="$DC63165B5AC2F109.EO0" Destination="$7453C0D5DAA9FC83.START" />
+      <Connection Source="$7453C0D5DAA9FC83.EO" Destination="$9496A50ACF915D64.REQ" />
+      <Connection Source="$F70AEA39A2079765.CNF" Destination="$18E5E7293E0F31E1.EI" />
+      <Connection Source="$18E5E7293E0F31E1.EO0" Destination="$99ABCAD01F35A76B.START" />
+      <Connection Source="$99ABCAD01F35A76B.EO" Destination="$F70AEA39A2079765.REQ" />
+      <Connection Source="$67682DB0EEF5E1AC.CNF" Destination="$BD672CA0E36FEEF6.EI" />
+      <Connection Source="$BD672CA0E36FEEF6.EO0" Destination="$24399F185434E514.START" />
+      <Connection Source="$24399F185434E514.EO" Destination="$67682DB0EEF5E1AC.REQ" />
+      <Connection Source="$C4CF62CB2931A1FB.FIRST_INIT" Destination="$D7445393F4CCC9A7.INIT" />
+      <Connection Source="$D7445393F4CCC9A7.INITO" Destination="$D7445393F4CCC9A7.CONNECT" />
+      <Connection Source="$D7445393F4CCC9A7.CONNECTO" Destination="$859E9EF8404215CB.INIT" />
+      <Connection Source="$859E9EF8404215CB.INITO" Destination="$5FBC8801B0C06B1F.INIT" />
+      <Connection Source="$5FBC8801B0C06B1F.INITO" Destination="$9496A50ACF915D64.INIT" />
+      <Connection Source="$9496A50ACF915D64.INITO" Destination="$F70AEA39A2079765.INIT" />
+      <Connection Source="$F70AEA39A2079765.INITO" Destination="$67682DB0EEF5E1AC.INIT" />
+      <Connection Source="$67682DB0EEF5E1AC.INITO" Destination="$505A170A7829F6F1.INIT" />
+      <Connection Source="$505A170A7829F6F1.INITO" Destination="$BBC3793C66B16C91.INIT" />
+      <Connection Source="$BBC3793C66B16C91.INITO" Destination="$CF43FFA3810C9DD.INIT" />
+      <Connection Source="$CF43FFA3810C9DD.INITO" Destination="$859E9EF8404215CB.REQ" />
+      <Connection Source="$CF43FFA3810C9DD.INITO" Destination="$C4CF62CB2931A1FB.ACK_FIRST" />
+      <Connection Source="$B86754580A7269EE.EO1" Destination="$5FBC8801B0C06B1F.REQ" />
+      <Connection Source="$B86754580A7269EE.EO1" Destination="$9496A50ACF915D64.REQ" />
+      <Connection Source="$B86754580A7269EE.EO1" Destination="$EC108E8248BA509B.EI2" />
+      <Connection Source="$36A9AD2D3120C2CE.EO1" Destination="$2F82FE0F8339BD5B.EI1" />
+      <Connection Source="$DC63165B5AC2F109.EO1" Destination="$2F82FE0F8339BD5B.EI2" />
+      <Connection Source="$170166345C530647.EO0" Destination="$505A170A7829F6F1.REQ" />
+      <Connection Source="$505A170A7829F6F1.CNF" Destination="$BBC3793C66B16C91.REQ" />
+      <Connection Source="$BBC3793C66B16C91.CNF" Destination="$CF43FFA3810C9DD.REQ" />
+      <Connection Source="$CF43FFA3810C9DD.CNF" Destination="$F70AEA39A2079765.REQ" />
+      <Connection Source="$CF43FFA3810C9DD.CNF" Destination="$67682DB0EEF5E1AC.REQ" />
+      <Connection Source="$CF43FFA3810C9DD.CNF" Destination="$5FBC8801B0C06B1F.REQ" />
+      <Connection Source="$CF43FFA3810C9DD.CNF" Destination="$9496A50ACF915D64.REQ" />
+      <Connection Source="$18E5E7293E0F31E1.EO1" Destination="$E29E39B63C469428.EI1" />
+      <Connection Source="$BD672CA0E36FEEF6.EO1" Destination="$E29E39B63C469428.EI2" />
+      <Connection Source="$2F82FE0F8339BD5B.EO" Destination="$EC108E8248BA509B.EI1" />
+      <Connection Source="$E29E39B63C469428.EO" Destination="$EC108E8248BA509B.EI2" />
+      <Connection Source="$EC108E8248BA509B.EO" Destination="$170166345C530647.EI" />
+    </EventConnections>
+    <DataConnections>
+      <Connection Source="$859E9EF8404215CB.QO" Destination="$B86754580A7269EE.G" />
+      <Connection Source="$5FBC8801B0C06B1F.QO" Destination="$36A9AD2D3120C2CE.G" />
+      <Connection Source="$9496A50ACF915D64.QO" Destination="$DC63165B5AC2F109.G" />
+      <Connection Source="$F70AEA39A2079765.QO" Destination="$18E5E7293E0F31E1.G" />
+      <Connection Source="$67682DB0EEF5E1AC.QO" Destination="$BD672CA0E36FEEF6.G" />
+      <Connection Source="$505A170A7829F6F1.DONE" Destination="$170166345C530647.G" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE1" Destination="$BBC3793C66B16C91.Out_SimTime" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE2" Destination="$BBC3793C66B16C91.Out_Level" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE3" Destination="$BBC3793C66B16C91.Out_L1" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE4" Destination="$BBC3793C66B16C91.Out_L2" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE5" Destination="$BBC3793C66B16C91.Out_PP1" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE6" Destination="$BBC3793C66B16C91.Out_PP2" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE7" Destination="$BBC3793C66B16C91.Out_PP3" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE8" Destination="$BBC3793C66B16C91.Out_PGA" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE9" Destination="$BBC3793C66B16C91.Out_TankFrac" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE10" Destination="$BBC3793C66B16C91.Out_CPFrac" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE11" Destination="$BBC3793C66B16C91.Out_FltPumpTrip" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE12" Destination="$BBC3793C66B16C91.Out_FltValveClosed" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE13" Destination="$BBC3793C66B16C91.Out_L1_OK" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE14" Destination="$BBC3793C66B16C91.Out_L2_OK" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE15" Destination="$BBC3793C66B16C91.Out_PP1_OK" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE16" Destination="$BBC3793C66B16C91.Out_PP2_OK" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE17" Destination="$BBC3793C66B16C91.Out_PP3_OK" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE18" Destination="$BBC3793C66B16C91.Rec_T" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE19" Destination="$BBC3793C66B16C91.Rec_Q" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE21" Destination="$BBC3793C66B16C91.Rec_Infeasible" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE23" Destination="$BBC3793C66B16C91.Rec_FcRain72" />
+      <Connection Source="$9496A50ACF915D64.VALUE1" Destination="$BBC3793C66B16C91.Out_SeepFlow" />
+      <Connection Source="$9496A50ACF915D64.VALUE2" Destination="$BBC3793C66B16C91.Out_Turb" />
+      <Connection Source="$9496A50ACF915D64.VALUE3" Destination="$BBC3793C66B16C91.Out_SumpFrac" />
+      <Connection Source="$9496A50ACF915D64.VALUE4" Destination="$BBC3793C66B16C91.Out_DecFlow" />
+      <Connection Source="$9496A50ACF915D64.VALUE5" Destination="$BBC3793C66B16C91.Out_BeachSurvey" />
+      <Connection Source="$9496A50ACF915D64.VALUE7" Destination="$BBC3793C66B16C91.Out_TreatedToday" />
+      <Connection Source="$9496A50ACF915D64.VALUE8" Destination="$BBC3793C66B16C91.Out_SpillFlow" />
+      <Connection Source="$9496A50ACF915D64.VALUE9" Destination="$BBC3793C66B16C91.Out_FltDecant" />
+      <Connection Source="$9496A50ACF915D64.VALUE10" Destination="$BBC3793C66B16C91.Out_FltSpig1" />
+      <Connection Source="$9496A50ACF915D64.VALUE11" Destination="$BBC3793C66B16C91.Out_FltSpig2" />
+      <Connection Source="$9496A50ACF915D64.VALUE12" Destination="$BBC3793C66B16C91.Out_FltSpig3" />
+      <Connection Source="$9496A50ACF915D64.VALUE13" Destination="$BBC3793C66B16C91.Out_FltSpig4" />
+      <Connection Source="$9496A50ACF915D64.VALUE14" Destination="$BBC3793C66B16C91.Out_FltSump1" />
+      <Connection Source="$9496A50ACF915D64.VALUE15" Destination="$BBC3793C66B16C91.Out_FltSump2" />
+      <Connection Source="$9496A50ACF915D64.VALUE16" Destination="$BBC3793C66B16C91.Out_RepSpigot" />
+      <Connection Source="$9496A50ACF915D64.VALUE17" Destination="$BBC3793C66B16C91.Out_RepSump" />
+      <Connection Source="$9496A50ACF915D64.VALUE18" Destination="$BBC3793C66B16C91.Out_RepDecant" />
+      <Connection Source="$9496A50ACF915D64.VALUE19" Destination="$BBC3793C66B16C91.Out_RepPiping" />
+      <Connection Source="$9496A50ACF915D64.VALUE20" Destination="$BBC3793C66B16C91.Out_RepPressure" />
+      <Connection Source="$9496A50ACF915D64.VALUE21" Destination="$BBC3793C66B16C91.Out_RepSpillway" />
+      <Connection Source="$BBC3793C66B16C91.In_Step" Destination="$F70AEA39A2079765.VALUE1" />
+      <Connection Source="$BBC3793C66B16C91.In_Rain" Destination="$F70AEA39A2079765.VALUE2" />
+      <Connection Source="$BBC3793C66B16C91.In_Evap" Destination="$F70AEA39A2079765.VALUE3" />
+      <Connection Source="$BBC3793C66B16C91.In_Demand" Destination="$F70AEA39A2079765.VALUE4" />
+      <Connection Source="$BBC3793C66B16C91.In_Slurry" Destination="$F70AEA39A2079765.VALUE5" />
+      <Connection Source="$BBC3793C66B16C91.In_Run1" Destination="$F70AEA39A2079765.VALUE6" />
+      <Connection Source="$BBC3793C66B16C91.In_Run2" Destination="$F70AEA39A2079765.VALUE7" />
+      <Connection Source="$BBC3793C66B16C91.In_Run3" Destination="$F70AEA39A2079765.VALUE8" />
+      <Connection Source="$BBC3793C66B16C91.In_QPump" Destination="$F70AEA39A2079765.VALUE9" />
+      <Connection Source="$BBC3793C66B16C91.In_PDisch" Destination="$F70AEA39A2079765.VALUE10" />
+      <Connection Source="$BBC3793C66B16C91.In_QMakeup" Destination="$F70AEA39A2079765.VALUE11" />
+      <Connection Source="$BBC3793C66B16C91.In_QSet" Destination="$F70AEA39A2079765.VALUE12" />
+      <Connection Source="$BBC3793C66B16C91.In_EAELevel" Destination="$F70AEA39A2079765.VALUE13" />
+      <Connection Source="$BBC3793C66B16C91.In_EAECap" Destination="$F70AEA39A2079765.VALUE14" />
+      <Connection Source="$BBC3793C66B16C91.In_Mode" Destination="$F70AEA39A2079765.VALUE15" />
+      <Connection Source="$BBC3793C66B16C91.In_AlarmWord" Destination="$F70AEA39A2079765.VALUE16" />
+      <Connection Source="$BBC3793C66B16C91.In_InspScore" Destination="$F70AEA39A2079765.VALUE17" />
+      <Connection Source="$BBC3793C66B16C91.In_InspBand" Destination="$F70AEA39A2079765.VALUE18" />
+      <Connection Source="$BBC3793C66B16C91.In_Phase" Destination="$67682DB0EEF5E1AC.VALUE1" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig1" Destination="$67682DB0EEF5E1AC.VALUE2" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig2" Destination="$67682DB0EEF5E1AC.VALUE3" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig3" Destination="$67682DB0EEF5E1AC.VALUE4" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig4" Destination="$67682DB0EEF5E1AC.VALUE5" />
+      <Connection Source="$BBC3793C66B16C91.In_DecPos" Destination="$67682DB0EEF5E1AC.VALUE6" />
+      <Connection Source="$BBC3793C66B16C91.In_QDec" Destination="$67682DB0EEF5E1AC.VALUE7" />
+      <Connection Source="$BBC3793C66B16C91.In_SumpRun1" Destination="$67682DB0EEF5E1AC.VALUE8" />
+      <Connection Source="$BBC3793C66B16C91.In_SumpRun2" Destination="$67682DB0EEF5E1AC.VALUE9" />
+      <Connection Source="$BBC3793C66B16C91.In_QSump" Destination="$67682DB0EEF5E1AC.VALUE10" />
+      <Connection Source="$BBC3793C66B16C91.In_QTreat" Destination="$67682DB0EEF5E1AC.VALUE11" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEPhase" Destination="$67682DB0EEF5E1AC.VALUE12" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEHsp" Destination="$67682DB0EEF5E1AC.VALUE13" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEMol" Destination="$67682DB0EEF5E1AC.VALUE14" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEQff" Destination="$67682DB0EEF5E1AC.VALUE15" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEOptOn" Destination="$67682DB0EEF5E1AC.VALUE16" />
+      <Connection Source="$BBC3793C66B16C91.In_AlarmWord2" Destination="$67682DB0EEF5E1AC.VALUE17" />
+      <Connection Source="$BBC3793C66B16C91.In_StatusWord" Destination="$67682DB0EEF5E1AC.VALUE18" />
+      <Connection Source="$BBC3793C66B16C91.In_EventCount" Destination="$67682DB0EEF5E1AC.VALUE19" />
+      <Connection Source="$505A170A7829F6F1.STEP_NO" Destination="$BBC3793C66B16C91.Data_Step" />
+      <Connection Source="$505A170A7829F6F1.RAIN" Destination="$BBC3793C66B16C91.Data_Rain" />
+      <Connection Source="$505A170A7829F6F1.EVAP" Destination="$BBC3793C66B16C91.Data_Evap" />
+      <Connection Source="$505A170A7829F6F1.DEMAND" Destination="$BBC3793C66B16C91.Data_Demand" />
+      <Connection Source="$505A170A7829F6F1.SLURRY" Destination="$BBC3793C66B16C91.Data_Slurry" />
+      <Connection Source="$505A170A7829F6F1.PHASE" Destination="$BBC3793C66B16C91.Data_Phase" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE1" Destination="$CF43FFA3810C9DD.SimTime" />
+      <Connection Source="$505A170A7829F6F1.DONE" Destination="$CF43FFA3810C9DD.Done" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEPhase" Destination="$CF43FFA3810C9DD.Phase" />
+      <Connection Source="$BBC3793C66B16C91.In_Phase" Destination="$CF43FFA3810C9DD.PhaseAsked" />
+      <Connection Source="$BBC3793C66B16C91.In_Mode" Destination="$CF43FFA3810C9DD.DisplayMode" />
+      <Connection Source="$BBC3793C66B16C91.In_StatusWord" Destination="$CF43FFA3810C9DD.StatusWord" />
+      <Connection Source="$BBC3793C66B16C91.In_AlarmWord" Destination="$CF43FFA3810C9DD.Alarms1" />
+      <Connection Source="$BBC3793C66B16C91.In_AlarmWord2" Destination="$CF43FFA3810C9DD.Alarms2" />
+      <Connection Source="$BBC3793C66B16C91.In_EAELevel" Destination="$CF43FFA3810C9DD.Level" />
+      <Connection Source="$BBC3793C66B16C91.In_EAEMol" Destination="$CF43FFA3810C9DD.Mol" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_MARGIN" Destination="$CF43FFA3810C9DD.Margin" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_HH" Destination="$CF43FFA3810C9DD.HighHigh" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_LEVEL_LOST" Destination="$CF43FFA3810C9DD.LevelLost" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_RU" Destination="$CF43FFA3810C9DD.Ru" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_AMBER" Destination="$CF43FFA3810C9DD.Amber" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_RED" Destination="$CF43FFA3810C9DD.Red" />
+      <Connection Source="$BBC3793C66B16C91.In_Rain" Destination="$CF43FFA3810C9DD.Rain" />
+      <Connection Source="$BBC3793C66B16C91.In_Demand" Destination="$CF43FFA3810C9DD.Demand" />
+      <Connection Source="$BBC3793C66B16C91.In_QPump" Destination="$CF43FFA3810C9DD.QPump" />
+      <Connection Source="$BBC3793C66B16C91.In_QSet" Destination="$CF43FFA3810C9DD.QSet" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_BEACH" Destination="$CF43FFA3810C9DD.Beach" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE19" Destination="$CF43FFA3810C9DD.RecQ" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE22" Destination="$CF43FFA3810C9DD.RecP90" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE23" Destination="$CF43FFA3810C9DD.RecRain72" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_PENDING" Destination="$CF43FFA3810C9DD.Pending" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_PROMPT_ACTIVE" Destination="$CF43FFA3810C9DD.PromptActive" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_PROMPT_T" Destination="$CF43FFA3810C9DD.PromptT" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_APPROVALS" Destination="$CF43FFA3810C9DD.Approvals" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_STAGE_PENDING" Destination="$CF43FFA3810C9DD.StagePending" />
+      <Connection Source="$BBC3793C66B16C91.In_InspScore" Destination="$CF43FFA3810C9DD.InspScore" />
+      <Connection Source="$BBC3793C66B16C91.In_InspBand" Destination="$CF43FFA3810C9DD.InspBand" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_INSP_DUE" Destination="$CF43FFA3810C9DD.InspDue" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_INSP_DUE_T" Destination="$CF43FFA3810C9DD.InspDueT" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_INSP_OVERDUE" Destination="$CF43FFA3810C9DD.InspOverdue" />
+      <Connection Source="$BBC3793C66B16C91.In_Run1" Destination="$CF43FFA3810C9DD.Run1" />
+      <Connection Source="$BBC3793C66B16C91.In_Run2" Destination="$CF43FFA3810C9DD.Run2" />
+      <Connection Source="$BBC3793C66B16C91.In_Run3" Destination="$CF43FFA3810C9DD.Run3" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_AVAIL1" Destination="$CF43FFA3810C9DD.Avail1" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_AVAIL2" Destination="$CF43FFA3810C9DD.Avail2" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_AVAIL3" Destination="$CF43FFA3810C9DD.Avail3" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_PUMP_FAULT" Destination="$CF43FFA3810C9DD.PumpFault" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_OVERPRESSURE" Destination="$CF43FFA3810C9DD.Overpressure" />
+      <Connection Source="$BBC3793C66B16C91.In_PDisch" Destination="$CF43FFA3810C9DD.PDisch" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE9" Destination="$CF43FFA3810C9DD.TankFrac" />
+      <Connection Source="$5FBC8801B0C06B1F.VALUE10" Destination="$CF43FFA3810C9DD.CPFrac" />
+      <Connection Source="$BBC3793C66B16C91.In_QMakeup" Destination="$CF43FFA3810C9DD.QMakeup" />
+      <Connection Source="$BBC3793C66B16C91.Hmi_MAKEUP_POS" Destination="$CF43FFA3810C9DD.MakeupPos" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig1" Destination="$CF43FFA3810C9DD.Spig1" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig2" Destination="$CF43FFA3810C9DD.Spig2" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig3" Destination="$CF43FFA3810C9DD.Spig3" />
+      <Connection Source="$BBC3793C66B16C91.In_Spig4" Destination="$CF43FFA3810C9DD.Spig4" />
+      <Connection Source="$BBC3793C66B16C91.In_DecPos" Destination="$CF43FFA3810C9DD.DecPos" />
+      <Connection Source="$BBC3793C66B16C91.In_QDec" Destination="$CF43FFA3810C9DD.QDec" />
+      <Connection Source="$BBC3793C66B16C91.In_QTreat" Destination="$CF43FFA3810C9DD.QTreat" />
+      <Connection Source="$BBC3793C66B16C91.In_SumpRun1" Destination="$CF43FFA3810C9DD.SumpRun1" />
+      <Connection Source="$BBC3793C66B16C91.In_SumpRun2" Destination="$CF43FFA3810C9DD.SumpRun2" />
+      <Connection Source="$BBC3793C66B16C91.In_QSump" Destination="$CF43FFA3810C9DD.QSump" />
+      <Connection Source="$CF43FFA3810C9DD.APPROVE" Destination="$BBC3793C66B16C91.Hmi_APPROVE" />
+      <Connection Source="$CF43FFA3810C9DD.REJECT" Destination="$BBC3793C66B16C91.Hmi_REJECT" />
+      <Connection Source="$CF43FFA3810C9DD.CONFIRM_STAGE" Destination="$BBC3793C66B16C91.Hmi_CONFIRM_STAGE" />
+      <Connection Source="$CF43FFA3810C9DD.INSPECTION_DONE" Destination="$BBC3793C66B16C91.Hmi_INSPECTION_DONE" />
+      <Connection Source="$CF43FFA3810C9DD.RESET_PUMPS" Destination="$BBC3793C66B16C91.Hmi_RESET_PUMPS" />
+    </DataConnections>
+  </FBNetwork>
+</Resource>

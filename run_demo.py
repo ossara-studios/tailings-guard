@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""TailingsGuard: installs the product into EAE, and runs the analysis and checks behind it.
+"""TailingsGuard: installs the model EAE calls, checks EAE runs, and runs the analysis behind the results.
 
-TailingsGuard runs only in EcoStruxure Automation Expert (SETUP.md). This script installs it there
-(--model-install, --eae-install) and checks it (--compare-eae). Everything else runs the Python reference model
-that the results in results/ and docs/ and the checks of the EAE blocks come from; none of it runs TailingsGuard.
+TailingsGuard runs only in EcoStruxure Automation Expert. The EAE solution comes ready in EAE_Solution/ (SETUP.md);
+this script installs the model it calls (--model-install) and checks its runs (--compare-eae). Everything else runs
+the Python reference model that the results in results/ and docs/ and the checks of the EAE blocks come from; none
+of it runs TailingsGuard.
 Works the same on Windows, macOS and Linux.
 
-Install into EAE (Windows):
+With EAE (Windows):
   python run_demo.py --model-install FOLDER   install the pond model and planner in the background, for EAE to call
-  python run_demo.py --eae-install SOLUTION_FOLDER   write the wired application and HMI into an EAE solution
   python run_demo.py --compare-eae F  check a recorded EAE run against the Python reference
 
 Analysis and checks (any computer; these do not run TailingsGuard):
@@ -618,23 +618,6 @@ def cmd_eae_check():
     return not bad
 
 
-def cmd_eae_install(a):
-    from tsf import eae_app, eae_project
-    label = next((k for k, scn in eae_project.DATA.items() if scn == a.live_scenario), None)
-    if label is None:
-        print(f"no EAE data list for {a.live_scenario}; choose one of: {', '.join(eae_project.DATA.values())}")
-        return False
-    try:
-        files = eae_app.install(a.eae_install, label, auto_approve=a.auto_approve)
-    except (ValueError, OSError) as e:
-        print(f"nothing installed: {e}")
-        return False
-    print(f"{label} application written to {len(files)} files in {a.eae_install}. Open the solution in EAE and deploy it.")
-    if a.auto_approve:
-        print("Hands-off check: every operator prompt is approved at once. Install again without --auto-approve for the demo.")
-    return True
-
-
 def cmd_eae_project():
     need("numpy")
     from tsf import eae_network, eae_project
@@ -727,12 +710,9 @@ def main():
     ap.add_argument("--st-check", action="store_true", help="run every scenario from eae/fb/*.st (about 2 min)")
     ap.add_argument("--eae-project", action="store_true",
                     help="generate the native EAE blocks in eae/project/ and check them with EAE's compiler if installed")
-    ap.add_argument("--eae-install", metavar="SOLUTION_FOLDER",
-                    help="write the wired OPC UA application for --live-scenario into a closed EAE solution")
-    ap.add_argument("--auto-approve", action="store_true", help="with --eae-install: approve every prompt (exact check only)")
     ap.add_argument("--eae-check", action="store_true",
                     help="run the generated EAE network in every scenario against the Python reference (about 1 min)")
-    ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for --eae-install, --compare-eae and --opcua-check")
+    ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for --compare-eae and --opcua-check")
     ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
     ap.add_argument("--days", dest="days_override", type=float, default=None, help="--opcua-check: run length in days")
     ap.add_argument("--weather", metavar="CSV", help="hourly record: hour, rain_mm_h[, evap_mm_d]")
@@ -756,8 +736,6 @@ def main():
         sys.exit(0 if cmd_port_kit() else 1)
     if a.st_check:
         sys.exit(0 if cmd_st_check() else 1)
-    if a.eae_install:
-        sys.exit(0 if cmd_eae_install(a) else 1)
     if a.eae_project:
         sys.exit(0 if cmd_eae_project() else 1)
     if a.eae_check:
