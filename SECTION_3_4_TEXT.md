@@ -41,10 +41,10 @@ gives the manual venv steps.
      faster rise it does, after the report).
    - **Sino-Metals (2025, operation):** internal erosion is found in 22 h instead of 6.8 days. The untreated release falls
      from 108,828 m³ to 9,344 m³.
-   - **Chinchorro (2024, closure):** with the forecast as it was actually issued, the agent keeps the pond 0.7 m
+   - **Chinchorro (2024, closure):** with the forecast as it was actually issued, the agent keeps the pond 0.64 m
      below the crest. Today's closure routine overtops and releases 137,389 m³. The gain is level control
-     (with no forecast the agent still holds 0.65 m below); with an 18 % larger catchment both overtop and
-     the agent releases half as much. It does lower the pond faster than the closure slope limit for 56 h,
+     (with no forecast the agent still holds 0.53 m below); with an 18 % larger catchment today's routine releases
+     576,147 m³ and the agent still nothing. It does lower the pond faster than the closure slope limit for 56 h,
      a weakness we disclose.
    - **Damages prevented:** 237,000 m³ of untreated release avoided across the three, about US$0.5-25 M at real
      clean-up costs of US$2-104 per m³ (the high end includes managing the site afterwards). What was at stake in the real events: 270 lives and a US$7 bn settlement
@@ -59,7 +59,7 @@ gives the manual venv steps.
    - A drain clogs years after closure: found in 4 days instead of 5 weeks.
 4. **`results/storm_capacity.png`.** The real March 2015 Atacama storm (105 mm in 48 h at Tierra Amarilla),
    scaled up until each strategy lets the pond cross its 8.0 m limit.
-   - Fixed rules survive 173 mm, EAE alone 178 mm, EAE with the forecast optimizer 220 mm.
+   - Fixed rules survive 173 mm, EAE alone 177 mm, EAE with the forecast optimizer 220 mm.
    - Only ours survives the 200 mm design storm.
    - In the storm scenarios the forecast is the rain that actually fell, with added error in amount (exact timing, one random seed); S3 and S4 show a missed and a 24 h late forecast. The Chinchorro replay is the test on a forecast as actually issued.
 5. **`results/strengths_A1_atacama_2015.png`, the real 2015 storm.**

@@ -8,7 +8,6 @@
     <EventInputs>
       <Event Name="INIT">
         <With Var="Rec_T" />
-        <With Var="CREST" />
         <With Var="CATCH" />
       </Event>
       <Event Name="REQ">
@@ -71,7 +70,6 @@
         <With Var="Hmi_RESET_SEEPAGE" />
         <With Var="Hmi_RESET_SPILLWAY" />
         <With Var="Hmi_RESET_TREND" />
-        <With Var="CREST" />
         <With Var="CATCH" />
       </Event>
     </EventInputs>
@@ -265,7 +263,6 @@
       <VarDeclaration Name="Hmi_RESET_SEEPAGE" Type="BOOL" />
       <VarDeclaration Name="Hmi_RESET_SPILLWAY" Type="BOOL" />
       <VarDeclaration Name="Hmi_RESET_TREND" Type="BOOL" />
-      <VarDeclaration Name="CREST" Type="LREAL" InitialValue="10.0" />
       <VarDeclaration Name="CATCH" Type="LREAL" InitialValue="12000000.0" />
     </InputVars>
     <OutputVars>
@@ -454,8 +451,7 @@
     <Input Name="Hmi_RESET_SEEPAGE" x="200" y="3680" Type="Data" />
     <Input Name="Hmi_RESET_SPILLWAY" x="200" y="3740" Type="Data" />
     <Input Name="Hmi_RESET_TREND" x="200" y="3800" Type="Data" />
-    <Input Name="CREST" x="200" y="3860" Type="Data" />
-    <Input Name="CATCH" x="200" y="3920" Type="Data" />
+    <Input Name="CATCH" x="200" y="3860" Type="Data" />
     <Output Name="INITO" x="11000" y="200" Type="Event" />
     <Output Name="CNF" x="11000" y="260" Type="Event" />
     <Output Name="In_Step" x="11000" y="320" Type="Data" />
@@ -626,7 +622,6 @@
       <Connection Source="$3.DD_MAX" Destination="$7.DD_MAX" />
       <Connection Source="$3.PLANT_ON" Destination="$7.PLANT_ON" />
       <Connection Source="$3.Q_FF" Destination="$7.Q_FF" />
-      <Connection Source="$CREST" Destination="$7.CREST" />
       <Connection Source="$CATCH" Destination="$7.CATCH" />
       <Connection Source="$6.Q_DEC_SP" Destination="$8.Q_SP" />
       <Connection Source="$Out_DecFlow" Destination="$8.DEC_FLOW" />

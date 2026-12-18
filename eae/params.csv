@@ -31,7 +31,6 @@ PUMP_EFF,0.75,,site design / equipment data
 CP_CAP,1000000.0,m3 capacity,site design / equipment data
 CP_INIT,0.0,"m3 at start (empty, so make-up water use is visible)",control design
 CP_HIGH,0.95,fraction full at which EAE blocks transfers,engineer of record
-CP_SPILL_FREE,0.5,m freeboard below which the HH interlock may still pump into a full contingency,control design
 CP_RETURN_MAX,0.5,m3/s max return flow to the plant water tank,site design / equipment data
 CP_RETURN_BELOW,0.7,tank fraction below which the contingency pond starts returning water,site design / equipment data
 TANK_CAP,20000.0,m3 (about 6 h of demand),site design / equipment data
@@ -51,8 +50,8 @@ RU_AMBER,0.85,pore-pressure trigger levels (ratio to reference),engineer of reco
 RU_RED,0.95,,engineer of record
 RU_HYST,0.02,deadband on the trigger levels,engineer of record
 RU_RED_OFF_DELAY_S,3600.0,s of valid readings below the deadband before red clears (raising is immediate),engineer of record
-H_HH,7.7,m very-high-level interlock (trip),engineer of record
-H_HH_RESET,7.6,m interlock reset (deadband stops chattering on sensor noise),engineer of record
+H_HH,7.7,"m very-high-level alarm (warns only, no trip)",engineer of record
+H_HH_RESET,7.6,m alarm reset (deadband stops chattering on sensor noise),engineer of record
 H_ALARM,7.5,m high-level alarm (operator action in the fixed-rules baseline),engineer of record
 KP,0.55,wall piezometers PP1/PP2: kPa per (9.81 x m of pond level),site design / equipment data
 TAU_PP_H,36.0,wall response time,site design / equipment data

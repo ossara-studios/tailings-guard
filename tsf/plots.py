@@ -81,7 +81,7 @@ def scenario_figure(scn, runs, path, title=None):
     ax[0].axhline(p.h_max, color=CRITICAL, lw=1, ls="--")
     ax[0].text(0.1, p.h_max + 0.04, f"limit {p.h_max:.1f} m (beach 60 m)", color=CRITICAL, fontsize=8)
     ax[0].axhline(p.h_hh, color=MUTED, lw=0.8, ls=":")
-    ax[0].text(0.1, p.h_hh - 0.16, f"HH interlock {p.h_hh} m", color=MUTED, fontsize=8)
+    ax[0].text(0.1, p.h_hh - 0.16, f"HH alarm {p.h_hh} m", color=MUTED, fontsize=8)
     for v, name in ((p.ru_amber, "amber"), (p.ru_red, "red")):
         c = MUTED if name == "amber" else CRITICAL
         ax[2].axhline(v, color=c, lw=0.8, ls="--")

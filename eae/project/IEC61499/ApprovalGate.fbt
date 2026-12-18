@@ -7,7 +7,6 @@
     <EventInputs>
       <Event Name="REQ">
         <With Var="MODE" />
-        <With Var="HH" />
         <With Var="Q_IN" />
         <With Var="DEMAND" />
         <With Var="T" />
@@ -32,7 +31,6 @@
     </EventOutputs>
     <InputVars>
       <VarDeclaration Name="MODE" Type="INT" Comment="from ModeSelect" />
-      <VarDeclaration Name="HH" Type="BOOL" Comment="from HighLevelInterlock" />
       <VarDeclaration Name="Q_IN" Type="LREAL" Comment="m3/s" />
       <VarDeclaration Name="DEMAND" Type="LREAL" Comment="m3/s" />
       <VarDeclaration Name="T" Type="LREAL" Comment="s" />
@@ -78,7 +76,7 @@ Q_OUT := Q_IN;
 PENDING := FALSE;
 A_PENDING := FALSE;
 A_REJECTED := FALSE;
-IF (MODE = 1) AND NOT HH THEN
+IF MODE = 1 THEN
     IF Q_IN > band THEN
         IF NOT active THEN
             active := TRUE;

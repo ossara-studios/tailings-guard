@@ -4,7 +4,7 @@ Generated from `eae/fb/*.st` by `python run_demo.py --port-kit`. In EAE, create 
 
 ## AlarmPack
 
-Packs the TSF_WaterControl alarm flags into one DWORD for the HMI, the audit log and Model.In.AlarmWord, and works out the displayed mode (4 = HH while the interlock is on, unless in SAFE mode). Bit order (bit 0 first): LEVEL_DISAGREE, L1_FAULT, L2_FAULT, LEVEL_LOST, PP_LOST, FORECAST_CAPACITY, OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN, REC_INVALID, REC_LOW. Events: REQ -> ALGORITHM REQ -> CNF
+Packs the TSF_WaterControl alarm flags into one DWORD for the HMI, the audit log and Model.In.AlarmWord, and passes on the displayed mode. Bit order (bit 0 first): LEVEL_DISAGREE, L1_FAULT, L2_FAULT, LEVEL_LOST, PP_LOST, FORECAST_CAPACITY, OPTIMIZER_STALE, LEVEL_HH, APPROVAL_PENDING, APPROVAL_REJECTED, CP_HIGH, DRAWDOWN_LIMIT, PP_AMBER, PP_RED, DRY_RUN, REC_INVALID, REC_LOW. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -28,7 +28,6 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | A15 | BOOL |  |
 | input | A16 | BOOL |  |
 | input | MODE | INT |  |
-| input | HH | BOOL |  |
 | output | ALARM_WORD | DWORD |  |
 | output | DISPLAY_MODE | INT |  |
 | temp | w | UDINT |  |
@@ -73,7 +72,6 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | kind | name | type | initial / parameter value |
 |---|---|---|---|
 | input | MODE | INT |  |
-| input | HH | BOOL |  |
 | input | Q_IN | LREAL |  |
 | input | DEMAND | LREAL |  |
 | input | T | LREAL |  |
@@ -99,7 +97,7 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 ## ContingencyPondGuard
 
-No transfers into a contingency pond above CP_HIGH full: the request is limited to plant demand. The very-high-level interlock overrides this only when the dam is about to overtop (freeboard below CP_SPILL_FREE): an overflow of the contingency pond is a release, accepted only to keep water off the wall. Events: REQ -> ALGORITHM REQ -> CNF
+No transfers into a contingency pond above CP_HIGH full: the request is limited to plant demand. An overflow of the contingency pond is a release, so a full contingency pond is never pumped into. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -107,12 +105,8 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 |---|---|---|---|
 | input | Q_IN | LREAL |  |
 | input | CP_FRAC | LREAL |  |
-| input | HH | BOOL |  |
 | input | DEMAND | LREAL |  |
-| input | H | LREAL |  |
 | parameter | CP_HIGH | LREAL | 0.95 |
-| parameter | CREST | LREAL | 10.0 |
-| parameter | CP_SPILL_FREE | LREAL | 0.5 |
 | output | Q_OUT | LREAL |  |
 | output | CP_FULL | BOOL |  |
 
@@ -286,21 +280,18 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 | input | PLANT_ON | BOOL | TRUE |
 | output | Q | LREAL |  |
 
-## HighLevelInterlock
+## HighLevelAlarm
 
-Very-high pond level: above H_HH the pumps run at full capacity, overriding the optimizer and the operator approval (only the dry-run interlock is stronger). Resets below H_HH_RESET (deadband). Events: REQ -> ALGORITHM REQ -> CNF
+Very-high pond level alarm LEVEL_HH: on above H_HH, off below H_HH_RESET (deadband stops chattering on sensor noise). It only warns: it does not change the pump setpoint. The planner, the level controller and the guards decide the flow; the operator decides what to do about the alarm. Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
 | kind | name | type | initial / parameter value |
 |---|---|---|---|
 | input | H | LREAL |  |
-| input | CAP | LREAL |  |
-| input | Q_IN | LREAL |  |
 | parameter | H_HH | LREAL | 7.7 |
 | parameter | H_HH_RESET | LREAL | 7.6 |
 | output | HH | BOOL |  |
-| output | Q_OUT | LREAL |  |
 
 ## InflowEstimator
 
@@ -812,7 +803,7 @@ Events: INIT -> INITO, STATUS -> STATUSO, REQ -> CNF
 
 ## RampLimiter
 
-Setpoint changes limited to RAMP_UP / RAMP_DOWN per scan. The HH interlock may step straight to capacity. Q_LAST is the previous final setpoint (feedback connection from PumpInterlocks.Q_OUT). Events: REQ -> ALGORITHM REQ -> CNF
+Setpoint changes limited to RAMP_UP / RAMP_DOWN per scan. Q_LAST is the previous final setpoint (feedback connection from PumpInterlocks.Q_OUT). Events: REQ -> ALGORITHM REQ -> CNF
 
 Events: INIT -> INITO (no algorithm), REQ -> CNF
 
@@ -820,8 +811,6 @@ Events: INIT -> INITO (no algorithm), REQ -> CNF
 |---|---|---|---|
 | input | Q_IN | LREAL |  |
 | input | Q_LAST | LREAL |  |
-| input | HH | BOOL |  |
-| input | CAP | LREAL |  |
 | parameter | RAMP_UP | LREAL | 0.05 |
 | parameter | RAMP_DOWN | LREAL | 0.05 |
 | output | Q_OUT | LREAL |  |

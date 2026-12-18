@@ -57,7 +57,7 @@ Steps 2, 3, 4 and 4b below describe the application block by block. You do not h
 
    Add `--auto-approve` for the exact check of Step 6 only: it approves every prompt, so no operator is in the loop.
    This places the OPC UA blocks, the data list, `TSF_Site` and the scan loop on the Soft dPAC, and sets the connection
-   (namespace, security None), **Enable Client**, and `CATCH` / `CREST` for a real failure. It also adds or refreshes
+   (namespace, security None), **Enable Client**, and `CATCH` for a real failure. It also adds or refreshes
    the blocks. It only writes to a new application or one it made itself. Run it again to change scenario.
 5. Open the solution, go to **Deploy and Diagnostic**, and keep the profile **(Local Test)**:
    - **Action > Runtime Simulation > Start**. If EAE says port 51499 is in use, the installed Soft dPAC service has it:
@@ -91,13 +91,13 @@ There is no call that advances the model: it takes one step when both writes hav
 with the new values. One connection keeps its requests in order, so a scan costs one round trip (about 46 ms in EAE's client).
 
 Switch on `QO` after every OPC UA call and repeat a failed one after a second: a skipped call would lose a scan. For a real
-failure, set `CATCH` and `CREST` on `TSF_Site` (both reach the right blocks from there):
+failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
 
-| Data list | `CATCH` | `CREST` |
-|---|---|---|
-| `DataReplay_Z1` (Sino-Metals) | 1500000.0 | 10.0 |
-| `DataReplay_B1` (Brumadinho) | 3000000.0 | 10.0 |
-| `DataReplay_C1` (Chinchorro) | 34000000.0 | 9.0 |
+| Data list | `CATCH` |
+|---|---|
+| `DataReplay_Z1` (Sino-Metals) | 1500000.0 |
+| `DataReplay_B1` (Brumadinho) | 3000000.0 |
+| `DataReplay_C1` (Chinchorro) | 34000000.0 |
 | all others | 12000000.0 | 10.0 |
 
 **What is checked, and what is not**
@@ -117,6 +117,8 @@ failure, set `CATCH` and `CREST` on `TSF_Site` (both reach the right blocks from
 - **With the HMI and the present loop** (same setup, `S2_demo`): all three screens showed live values, and the prompt was
   approved with the **Approve** button, 19.8 simulated hours after it opened. Level and setpoint difference from the
   reference with that delay: 0.0000 on all 2,304 scans. Each scan took 49 ms, so the run took just under 2 minutes.
+  (That run ended on day 10 and still had the very-high-level trip. `S2_demo` now runs to day 14, after the red pressure
+  alarm clears, and has no trip; it has not been run on EAE's runtime since.)
 - **Not checked yet:** the three real failures and the `T_PHASE` demo on EAE's runtime (their packages pass the EAE compiler
   and the generated network matches the reference in `--eae-check`), the HMI buttons other than Approve, a physical
   controller, and an encrypted OPC UA link.
@@ -129,7 +131,9 @@ failure, set `CATCH` and `CREST` on `TSF_Site` (both reach the right blocks from
 4. When Overview says "WAITS FOR YOU", open **Approval** and press **Approve** or **Reject**.
 
 In `S2_demo` the prompt comes at day 3.2, about 17 seconds after the start. If nobody answers, the extra pumping stays off
-until the very-high-level trip takes over on day 6.4. To run without a person, install with `--auto-approve`.
+for the whole run: there is no very-high-level trip to take over, only the LEVEL_HH alarm. The pond then peaks at 8.28 m
+and is still at 8.10 m, with the pressure alarm red, on day 14 (approved after 1 h: peak 7.89 m, red clears on day 13.3).
+To run without a person, install with `--auto-approve`.
 
 The `.fbt` files are generated. Change `fb/*.st`, `glue/*.st` or `tsf/eae_wiring.py`, then run `--eae-project`.
 
@@ -232,7 +236,7 @@ Create one Basic FB per file in `fb/`, in this order (each builds on what you ha
 | 5 | PiezoCheck | rows in order (the trigger states latch; RED clears after an hour below its deadband) |
 | 6 | InflowEstimator | rows in order; outputs become VALID after 36 calls |
 | 7 | Watchdog, 8 ModeSelect | stateless |
-| 9 | HighLevelInterlock | rows in order |
+| 9 | HighLevelAlarm | rows in order |
 | 10 | ApprovalGate | rows in order |
 | 11 | ContingencyPondGuard, 12 DrawdownGuard, 13 PorePressureGuard, 14 RampLimiter | stateless |
 | 15 | PumpInterlocks | INIT sets Q_OUT = 0.95 |
@@ -301,15 +305,15 @@ same way for the blocks that have INIT.
 | INFLOW | T ← T, H ← SAFE.H, QPUMP ← QPUMP, LEVEL_OK ← LSEL.LEVEL_OK, QIN_MODEL ← SAFE.QIN_MODEL |
 | WD | T ← T, REC_T ← REC_T, REC_VALID ← REC_VALID, REC_Q ← REC_Q |
 | MODE | LEVEL_OK ← LSEL.LEVEL_OK, FRESH ← WD.FRESH, REC_Q ← REC_Q, REC_INFEASIBLE ← REC_INFEASIBLE, Q_LEVEL ← LC.Q, DEMAND ← DEMAND, CAP ← CAP, T ← T |
-| HHI | H ← SAFE.H, CAP ← CAP, Q_IN ← MODE.Q_REQ |
+| HHI | H ← SAFE.H |
 | GBASE | DEMAND ← DEMAND, LQ ← LC.Q, PLANT_ON ← PLANT_ON |
-| GATE | MODE ← MODE.MODE, HH ← HHI.HH, Q_IN ← HHI.Q_OUT, DEMAND ← GBASE.Q, T ← T, APPROVE ← APPROVE, REJECT ← REJECT |
-| CPG | Q_IN ← GATE.Q_OUT, CP_FRAC ← CP_FRAC, HH ← HHI.HH, DEMAND ← DEMAND, H ← SAFE.H |
+| GATE | MODE ← MODE.MODE, Q_IN ← MODE.Q_REQ, DEMAND ← GBASE.Q, T ← T, APPROVE ← APPROVE, REJECT ← REJECT |
+| CPG | Q_IN ← GATE.Q_OUT, CP_FRAC ← CP_FRAC, DEMAND ← DEMAND |
 | DDG | Q_IN ← CPG.Q_OUT, RATE ← INFLOW.RATE, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, AMBER ← PIEZO.AMBER, HH ← HHI.HH, H ← SAFE.H, DD_MAX ← DD_MAX |
 | PPG | Q_IN ← DDG.Q_OUT, RED ← PIEZO.RED, QIN ← INFLOW.QIN, VALID ← INFLOW.VALID, CAP ← CAP |
-| RAMP | Q_IN ← PPG.Q_OUT, **Q_LAST ← PIL.Q_OUT** (feedback), HH ← HHI.HH, CAP ← CAP |
+| RAMP | Q_IN ← PPG.Q_OUT, **Q_LAST ← PIL.Q_OUT** (feedback) |
 | PIL | Q_IN ← RAMP.Q_OUT, LEVEL_OK ← LSEL.LEVEL_OK, H ← SAFE.H, CAP ← CAP |
-| PACK | A0 ← LSEL.DISAGREE, A1 ← LSEL.L1_FAULT, A2 ← LSEL.L2_FAULT, A3 ← SAFE.LEVEL_LOST, A4 ← PIEZO.PP_LOST, A5 ← MODE.FORECAST_CAPACITY, A6 ← MODE.OPTIMIZER_STALE, A7 ← HHI.HH, A8 ← GATE.A_PENDING, A9 ← GATE.A_REJECTED, A10 ← CPG.CP_FULL, A11 ← DDG.LIMITING, A12 ← PIEZO.AMBER, A13 ← PIEZO.RED, A14 ← PIL.DRY_RUN, A15 ← WD.REC_BAD, A16 ← MODE.REC_LOW, MODE ← MODE.MODE, HH ← HHI.HH |
+| PACK | A0 ← LSEL.DISAGREE, A1 ← LSEL.L1_FAULT, A2 ← LSEL.L2_FAULT, A3 ← SAFE.LEVEL_LOST, A4 ← PIEZO.PP_LOST, A5 ← MODE.FORECAST_CAPACITY, A6 ← MODE.OPTIMIZER_STALE, A7 ← HHI.HH, A8 ← GATE.A_PENDING, A9 ← GATE.A_REJECTED, A10 ← CPG.CP_FULL, A11 ← DDG.LIMITING, A12 ← PIEZO.AMBER, A13 ← PIEZO.RED, A14 ← PIL.DRY_RUN, A15 ← WD.REC_BAD, A16 ← MODE.REC_LOW, MODE ← MODE.MODE |
 
 **Outputs**
 
@@ -491,10 +495,10 @@ The full lifecycle HMI is specified in **`HMI_SPEC.md`**, with a mock-up per scr
 just these screens:
 
 1. **Overview**:
-   - pond level bar with lines at the HH level (7.7 m) and the limit (8.0 m);
+   - pond level bar with lines at the very-high alarm level (7.7 m) and the limit (8.0 m);
    - beach length (= 220 − 20 × level) and freeboard (= 10 − level);
    - pore-pressure ratio with amber/red lines;
-   - mode (DISPLAY_MODE: 0 level control, 1 predictive, 2 fallback, 3 SAFE, 4 HH);
+   - mode (DISPLAY_MODE: 0 level control, 1 predictive, 2 fallback, 3 SAFE);
    - active alarms decoded from ALARMS (bit order in `AlarmPack.st`).
 2. **Approval panel**:
    - visible while PROMPT_ACTIVE and PENDING;
@@ -541,13 +545,13 @@ Each replay is a DataReplay block in `eae/data/` with the real weather before th
 its `phase` column, so LifecycleManager adopts the stage on the first scan (no prompt). All three need the
 lifecycle layer (Step 4b). The faults (pressure rise, erosion, blocked line) and the starting pond are on the
 model-server side, and so is the site crew: it repairs a fault a set time after EAE alarms on it and
-pulses `Out.Rep…` so EAE resets the block (OPCUA_READ #2). In EAE only `CATCH` and, for Chinchorro, `CREST` change:
+pulses `Out.Rep…` so EAE resets the block (OPCUA_READ #2). In EAE only `CATCH` changes (Chinchorro's lower 9.0 m crest is on the model side):
 
-| Replay | Stage | DataReplay block | Length (5-min scans) | `CATCH` (SafeModeEstimator) | `CREST` (ContingencyPondGuard) |
-|---|---|---|---|---|---|
-| Sino-Metals, Feb 2025 | operation (0) | `DataReplay_Z1_sino_metals_2025.st` | 49 days (14,112) | **1,500,000 m²** | 10.0 m |
-| Brumadinho, Jan 2019 | care & maintenance (1) | `DataReplay_B1_brumadinho_2018.st` | 117 days (33,696) | **3,000,000 m²** | 10.0 m |
-| Chinchorro, Jun 2024 | closure (2) | `DataReplay_C1_chinchorro_2024.st` | 17 days (4,896) | **34,000,000 m²** | **9.0 m** |
+| Replay | Stage | DataReplay block | Length (5-min scans) | `CATCH` (SafeModeEstimator) |
+|---|---|---|---|---|
+| Sino-Metals, Feb 2025 | operation (0) | `DataReplay_Z1_sino_metals_2025.st` | 49 days (14,112) | **1,500,000 m²** |
+| Brumadinho, Jan 2019 | care & maintenance (1) | `DataReplay_B1_brumadinho_2018.st` | 117 days (33,696) | **3,000,000 m²** |
+| Chinchorro, Jun 2024 | closure (2) | `DataReplay_C1_chinchorro_2024.st` | 17 days (4,896) | **34,000,000 m²** |
 
 For each one:
 
@@ -562,7 +566,7 @@ For each one:
    - Brumadinho: pressure rise reported after 6.9 days; never red (today's routine: 179 h at red, never reported).
      The 6.9 days belong to this run's sensor noise. Over 12 other noise patterns the rise was always reported, after
      6.9 to 14.0 days, and never without a rise.
-   - Chinchorro: peak 8.32 m, no overtopping (today's routine overtops on 14 June, 137,389 m³).
+   - Chinchorro: peak 8.36 m, no overtopping (today's routine overtops on 14 June, 137,389 m³).
 4. Test vectors: `eae/test_vectors/C1_chinchorro_2024/` (whole run), `Z1_sino_metals_2025/` and
    `B1_brumadinho_2018/` (first 14 days, to keep the files small; the whole run is checked by step 2).
 
@@ -571,7 +575,7 @@ days before the event and stop after it.
 
 | Story | Short version | Days shown | Scans | Time | Whole run |
 |---|---|---|---|---|---|
-| Extreme storm | `S2_demo` | 2 to 10 | 2,304 | 1.9 min (measured) | about 3.5 min |
+| Extreme storm | `S2_demo` | 2 to 14 | 3,456 | about 2.8 min (days 2 to 10: 1.9 min, measured) | about 3.5 min |
 | Operation to closure | `T_PHASE_demo` | 4 to 14.5 | 3,024 | about 2.5 min | about 5 min |
 | Sino-Metals | `Z1_demo` | 28 to 36 | 2,304 | about 1.9 min | about 12 min |
 | Brumadinho | `B1_demo` | 59 to 76.5 | 5,040 | about 4.1 min | about 28 min |
@@ -610,7 +614,9 @@ The demo runs OPC UA with security mode **None** on one PC. A site deployment wo
 What the design already gives:
 - The optimizer never touches equipment. Its single output, a flow recommendation, goes through EAE's Watchdog
   (age and value checks), ModeSelect (floor, fallback), the approval gate, the guards and the pump interlocks.
-- Interlocks (HH, dry run, overpressure) and the watchdog run in EAE, independent of the IT zone.
+- Interlocks (dry run, overpressure), the very-high-level alarm and the watchdog run in EAE, independent of the IT zone.
+  There is no very-high-level trip: above 7.7 m EAE raises LEVEL_HH and allows twice the drawdown rate, but the pump
+  setpoint still comes from the planner (after approval), the level controller and the guards.
 - Losing the IT zone entirely is a tested case: S8 (optimizer stops) and S15 (optimizer outputs nonsense) fall
   back to level control.
 
