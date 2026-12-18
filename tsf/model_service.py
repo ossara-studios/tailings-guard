@@ -1,8 +1,8 @@
 """The pond model and planner as a background program, so EAE can call it without a terminal.
 
 `install(target)` copies what the model server needs to a folder that stays, and writes there:
-  ossara_model.pyw                     the program: keeps tsf.opcua_link.serve_forever running, no window
-  Start / Stop Ossara model.cmd        by hand, if it is ever needed
+  tailingsguard_model.pyw                     the program: keeps tsf.opcua_link.serve_forever running, no window
+  Start / Stop TailingsGuard model.cmd        by hand, if it is ever needed
   autostart_on.ps1 / autostart_off.ps1 add / remove a shortcut in the user's Startup folder (no admin rights).
                                        Run them in a normal PowerShell window: the folder may be private to an app
                                        that runs them for you.
@@ -18,11 +18,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 48410
-MARK = "ossara_model.pyw"                        # also how we recognise our own folder before deleting it
-SHORTCUT = "Ossara model.lnk"
+MARK = "tailingsguard_model.pyw"                        # also how we recognise our own folder before deleting it
+SHORTCUT = "TailingsGuard model.lnk"
 COPY = [("tsf", "*.py"), ("data", "*.csv"), ("eae/fb", "*.st"), ("eae/glue", "*.st")]
 
-PROGRAM = '''"""Ossara pond model and planner for EAE (written by tsf/model_service.py; do not edit)."""
+PROGRAM = '''"""TailingsGuard pond model and planner for EAE (written by tsf/model_service.py; do not edit)."""
 import ctypes
 import logging
 import logging.handlers
@@ -49,7 +49,7 @@ def first():
     """False if another copy holds the name, even one that has not opened its port yet. Windows frees it on exit."""
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateMutexW.restype = ctypes.c_void_p
-    first.handle = k.CreateMutexW(None, False, f"OssaraModel{{PORT}}")
+    first.handle = k.CreateMutexW(None, False, f"TailingsGuardModel{{PORT}}")
     return ctypes.get_last_error() != 183
 
 
@@ -108,8 +108,8 @@ $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id"
 if ($p -and $p.CommandLine -like "*$folder*{mark}*") {{
     Stop-Process -Id $id -Force
     Wait-Process -Id $id -Timeout 10
-    'Ossara model stopped.'
-}} else {{ 'Ossara model was not running.' }}
+    'TailingsGuard model stopped.'
+}} else {{ 'TailingsGuard model was not running.' }}
 Remove-Item (Join-Path $folder 'model.pid')
 exit 0
 '''
@@ -124,7 +124,7 @@ $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
 $s.TargetPath = '{pythonw}'
 $s.Arguments = '"' + (Join-Path $PSScriptRoot '{mark}') + '"'
 $s.WorkingDirectory = $PSScriptRoot
-$s.Description = 'Ossara pond model and planner for EcoStruxure Automation Expert (this PC only, port {port})'
+$s.Description = 'TailingsGuard pond model and planner for EcoStruxure Automation Expert (this PC only, port {port})'
 $s.Save()
 Start-Process -FilePath $s.TargetPath -ArgumentList $s.Arguments -WorkingDirectory $PSScriptRoot
 "Starts with Windows from now on: $link"
@@ -165,8 +165,8 @@ def install(target, port=PORT):
             shutil.copy2(f, dst / f.name)
     shutil.copy2(ROOT / "requirements.txt", target / "requirements.txt")
     v = dict(port=port, pythonw=pythonw, mark=MARK, shortcut=SHORTCUT)
-    for name, text in ((MARK, PROGRAM), ("Start Ossara model.cmd", START), ("stop.ps1", STOP),
-                       ("Stop Ossara model.cmd", STOP_CMD), ("autostart_on.ps1", AUTO_ON),
+    for name, text in ((MARK, PROGRAM), ("Start TailingsGuard model.cmd", START), ("stop.ps1", STOP),
+                       ("Stop TailingsGuard model.cmd", STOP_CMD), ("autostart_on.ps1", AUTO_ON),
                        ("autostart_off.ps1", AUTO_OFF)):
         text = text.format(**v) if text is not STOP_CMD else text
         # BOM for .ps1: Windows PowerShell 5.1 otherwise reads a path with accents wrongly
@@ -193,6 +193,6 @@ def uninstall(target):
     """Stops the program and deletes its folder. Refuses any folder this module did not write."""
     target = Path(target).resolve()
     if not (target / MARK).exists():
-        raise ValueError(f"{target} is not an Ossara model folder")
+        raise ValueError(f"{target} is not a TailingsGuard model folder")
     stop(target)
     shutil.rmtree(target)

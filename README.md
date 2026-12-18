@@ -1,4 +1,4 @@
-# Ossara: an agent that runs a tailings facility's water, for the whole life of the mine
+# TailingsGuard: an agent that runs a tailings facility's water, for the whole life of the mine
 
 A tailings dam fails because of what happens to the water in and behind it. The industry already knows how to
 manage that water:
@@ -15,6 +15,9 @@ checks that slip.
 through all four life stages: operation, care & maintenance, closure, and post-closure. It replaces the person
 walking the pond, not the engineer. GISTM itself asks operators to adopt new and emerging technologies and
 approaches (Requirement 6.6).
+
+**To run it:** TailingsGuard runs in EAE. `SETUP.md` sets it up on a new computer, step by step (about 30 minutes,
+most of it installing EAE); after that everything is done in EAE.
 - **What it controls:** pumps and valves only. That means reclaim pumps, decant valve, discharge spigots, seepage
   sump pumps, the treatment feed valve and the plant make-up valve. The spillway is passive.
 - **What it does:** watches every reading every 5 minutes, holds the pond inside the design basis, finds
@@ -55,9 +58,10 @@ the routine work saved alone pays it back in about 0.6-7.5 years (`docs/COSTS.md
 - **A manual-routine baseline**: today's OMS rounds (shift checks, spigot rotation, daily sump checks, weekly data
   reviews, quarterly visits after closure), with the hours each task takes.
 - **A forecast optimizer.** Every hour it plans 72 h ahead against 24 possible versions of the weather.
-- **The EAE control application**, as 33 function blocks in Structured Text (`eae/fb/`), verified to reproduce
-  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). EAE drives the model over OPC UA (`eae/BUILD_GUIDE.md`). There are HMI mock-ups
-  for every screen (`eae/HMI_SPEC.md`).
+- **The EAE control application**, as 38 function blocks in Structured Text (`eae/fb/`), verified to reproduce
+  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). One
+  command installs it into an EAE solution, with its HMI (`SETUP.md`). EAE drives the model over OPC UA
+  (`eae/BUILD_GUIDE.md`). There are HMI mock-ups for every screen (`eae/HMI_SPEC.md`).
 - **Real weather:** the March 2015 Atacama storm that flooded Copiapó, Tierra Amarilla and Chañaral
   (`docs/WHY_ATACAMA.md`).
 
@@ -201,7 +205,10 @@ None of the strategies crosses the limit in this storm, but ours keeps far more 
 - **Pumping capacity** is a hard limit. With a pond normally held at 6.5 m, ours still crosses the limit in the
   200 mm storm (64 h against 138 h; `results/sensitivity.md`).
 
-## Setup and run
+## Reproduce the results (Python, any computer)
+
+The product runs in EAE: see `SETUP.md`. The steps below only reproduce the analysis, the simulations and graphs in
+`results/` and `docs/`, on Windows, macOS or Linux, without EAE.
 
 ### Step 0: install Python (once)
 
@@ -229,7 +236,7 @@ runs the self-test, all simulations, the life stages and the real failures with 
 
 ### Option B: set up the virtual environment by hand
 
-Open a terminal **in the unzipped `ossara_demo` folder** (the one containing `run_demo.py`), then:
+Open a terminal **in the `tailings-guard` folder** (the one containing `run_demo.py`), then:
 
 **Windows (Command Prompt or PowerShell)**
 
@@ -270,14 +277,14 @@ Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run
 | `--incidents` | Brumadinho 2019, Sino-Metals 2025 and Chinchorro 2024 replayed on our facility, manual routine vs agent, with the damages prevented; graphs in `results/incidents/`, write-up in `docs/INCIDENTS.md` (about 40 s) |
 | `--life` | life stages: 4 routine seasons, a stage change and 12 routine slips, manual routine vs agent; graphs in `results/life/`, `docs/FAILURE_CATALOGUE.md` and `docs/stories/` (about 1 min) |
 | `A1_atacama_2015` (any scenario name) | just that scenario |
-| `--selftest` | 141 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
+| `--selftest` | 143 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
 | `--eae-project` | generates the native EAE blocks and import packages in `eae/project/`, and checks them with EAE's own compiler if EAE is installed |
-| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into an EAE solution (`eae/BUILD_GUIDE.md`, quick path). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
+| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into a closed EAE solution (`SETUP.md`, step 5). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
 | `--eae-check` | runs the generated EAE network through all 37 scenarios, plus both level sensors lost during the storm, and the life-stage and real-failure runs again with the HMI reset buttons (58 runs); every output must equal the reference on every scan (about 1 min) |
-| `--rehearse --live-scenario A2_atacama_2015_design --speed 1200` | live rehearsal: Python model server plus the Python EAE stand-in, one simulated day every 72 s |
-| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls |
+| `--rehearse --live-scenario A2_atacama_2015_design --speed 1200` | development only: the model server plus a Python stand-in for EAE, one simulated day every 72 s |
+| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls (`SETUP.md`, step 3) |
 | `--model-server` | the same model server in a terminal (development) |
-| `--eae-standin` | the Python EAE stand-in against a running model server (fallback if EAE is unavailable) |
+| `--eae-standin` | development only: the Python stand-in for EAE against a running model server |
 | `--compare-eae results/eae_run_<scenario>.csv --live-scenario <scenario>` | PASS/FAIL: does a recorded EAE run match the Python reference? |
 | `--opcua-check` | S2 over OPC UA; every scan must match the offline run |
 | `--st-check` | all 54 storm, life and real-failure runs driven by the Structured Text files (about 2.5 min) |
@@ -302,9 +309,9 @@ EAE (Soft dPAC)                                           Model on the computer 
   HMI (eae/HMI_SPEC.md)
 ```
 
-The optimizer never touches equipment. It only sees what EAE publishes, and EAE decides what is applied. The
-Python EAE stand-in follows exactly this protocol, so the demo also runs end to end before the EAE application
-is finished. Build the EAE side with `eae/BUILD_GUIDE.md`.
+The optimizer never touches equipment. It only sees what EAE publishes, and EAE decides what is applied. Set it up
+with `SETUP.md`; `eae/BUILD_GUIDE.md` explains the EAE side block by block. (A Python stand-in for EAE follows the
+same protocol, for development and tests only.)
 
 **The EAE function blocks**
 
@@ -335,7 +342,8 @@ is finished. Build the EAE side with `eae/BUILD_GUIDE.md`.
 
 | Path | Contents |
 |---|---|
-| `run_demo.py`, `run_windows.bat`, `run_mac_linux.sh` | entry point and setup scripts |
+| `SETUP.md` | setting TailingsGuard up on a new computer and running it in EAE |
+| `run_demo.py`, `run_windows.bat`, `run_mac_linux.sh` | entry point, and the scripts that reproduce the results |
 | `tsf/params.py` | every assumption in one place (also `eae/params.csv`, marked with who sets each one on a site) |
 | `tsf/plant.py`, `tsf/model.py` | the Python model: physics plus optimizer, one step per call |
 | `tsf/eae_fbs.py` | the EAE function blocks in Python (the reference) |

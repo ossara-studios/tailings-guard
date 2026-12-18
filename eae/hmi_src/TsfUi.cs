@@ -1,4 +1,4 @@
-/// <summary>Shared look of the Ossara screens: words, shapes and colours of a status. No control logic here.</summary>
+/// <summary>Shared look of the TailingsGuard screens: words, shapes and colours of a status. No control logic here.</summary>
 public class TsfUi
 {
 	public const double StaleSeconds = 5.0;      // no new simulated time for this long = not updating

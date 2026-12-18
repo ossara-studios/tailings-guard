@@ -17,16 +17,20 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
 - three real failures replayed on our facility, one per life stage (Sino-Metals 2025 in operation, Brumadinho
   2019 in care & maintenance, Chinchorro 2024 in closure), with the
   real weather before each and the environmental damages prevented;
-- the EAE application as 33 function blocks in Structured Text, with a build guide and HMI mock-ups for EAE 25;
+- the EAE application as 38 function blocks in Structured Text, installed into EAE 25 with one command, with its HMI,
+  a setup guide (`SETUP.md`), a build guide and HMI mock-ups;
 - pre-generated results.
 
 No login needed. All graphs are already in `results/`.
 
-**To run it** you need Python 3.9 or newer.
+**To run the product** you need EcoStruxure Automation Expert 25 and Python 3.9 or newer: `SETUP.md` sets it up
+on a new computer, and from then on everything runs in EAE.
+
+**To reproduce the results** (no EAE needed) you need Python 3.9 or newer.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 
-The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 141 self-checks, the
+The script creates a local `.venv` and installs numpy, matplotlib and asyncua. It then runs 143 self-checks, the
 17 storm scenarios, the 17 life-stage runs and the 3 real failures, and draws the graphs (about 10 minutes in
 total). `README.md` also
 gives the manual venv steps.
@@ -68,15 +72,15 @@ gives the manual venv steps.
    - A dam-inspection request 35 h before the rain, against none.
 6. **`eae/HMI_SPEC.md`.** The nine HMI screens, each element mapped to the block output it shows.
 
-**The EAE side.** `eae/BUILD_GUIDE.md` builds the application in EAE 25 (Soft dPAC).
+**The EAE side.** `SETUP.md` installs it in EAE 25 (Soft dPAC); `eae/BUILD_GUIDE.md` explains it block by block.
 - EAE replays the weather list and drives the Python model over OPC UA.
 - It gates every recommendation through its limits, interlocks and operator approval.
 - `--st-check` drives every storm, life and real-failure run from the Structured Text files and matches the
   Python reference on every 5-minute step.
 - If the optimizer outputs nonsense (NaN, negative, zero, too high), EAE raises an alarm and falls back to level
   control: the 200 mm storm then gives exactly the EAE-alone result, never worse.
-- `run_windows.bat --rehearse --live-scenario A2_atacama_2015_design --speed 1200` runs the same loop live, with a
-  Python stand-in for EAE.
+- On EAE's own runtime, the 14-day storm demo with an operator approving from the HMI matched the Python reference
+  on every scan.
 
 **Known limits:**
 - Pore pressure is a simplified stand-in, not a geotechnical model.

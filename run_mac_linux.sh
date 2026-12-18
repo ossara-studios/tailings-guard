@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ossara TSF demo - macOS / Linux. In a terminal:   sh run_mac_linux.sh            (everything)
+# TailingsGuard demo - macOS / Linux. In a terminal:   sh run_mac_linux.sh            (everything)
 #                                                    sh run_mac_linux.sh --opcua-check
 # First run creates a local Python environment (.venv) and installs the packages (needs internet once).
 set -e

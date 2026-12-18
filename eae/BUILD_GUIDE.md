@@ -1,7 +1,8 @@
 # Building the EAE application (EcoStruxure Automation Expert 25)
 
 EAE runs the whole application: the data, the control logic, the pumps and valves, the alarms, the approvals and the
-HMI. The pond and the pumping planner are the model. It runs in the background on a computer (this PC in the demo), and
+HMI. To set it up on a new computer, follow `../SETUP.md`; this guide explains the application block by block.
+The pond and the pumping planner are the model. It runs in the background on a computer (this PC in the demo), and
 EAE starts it and calls it on every scan over OPC UA. Nobody works in a terminal.
 
 ```
@@ -26,8 +27,9 @@ You can build and prove the water-control layer first (S2 storm), then add the l
 
 **Why you can trust the kit:**
 - Every block's Structured Text in `fb/` is executed by the self-test (`python run_demo.py --selftest`).
-- It reproduces the Python reference exactly, on every 5-minute scan, in every closed-loop run: 32 storm and
-  event runs plus 17 life-stage runs (`python run_demo.py --st-check`).
+- It reproduces the Python reference exactly, on every 5-minute scan, in every closed-loop run: the 17 storm
+  scenarios with and without the optimizer, the 17 life-stage runs and the 3 real failures, 54 runs in all
+  (`python run_demo.py --st-check`).
 - The same holds over OPC UA with the split node groups (`--opcua-check`).
 - If EAE runs the same algorithms, it will produce the same numbers. `--compare-eae` proves it at the end.
 
@@ -38,33 +40,36 @@ Steps 2, 3, 4 and 4b below describe the application block by block. You do not h
 
 | Folder in `project/` (one zip per block) | Contents |
 |---|---|
-| `Ossara_TSF` | the 38 blocks of `fb/`, 5 small glue blocks (`glue/`), and the composites `TSF_WaterControl` (Step 3) and `TSF_Site` (Steps 4 and 4b: the whole scan, wired) |
-| `Ossara_DataReplay_S2`, `_T_PHASE` | the data lists of the S2 storm and the life-stage run |
-| `Ossara_DataReplay_Z1`, `_B1`, `_C1` | the three real failures: Sino-Metals, Brumadinho, Chinchorro |
+| `TailingsGuard_TSF` | the 38 blocks of `fb/`, 5 small glue blocks (`glue/`), and the composites `TSF_WaterControl` (Step 3) and `TSF_Site` (Steps 4 and 4b: the whole scan, wired) |
+| `TailingsGuard_DataReplay_S2`, `_T_PHASE` | the data lists of the S2 storm and the life-stage run |
+| `TailingsGuard_DataReplay_Z1`, `_B1`, `_C1` | the three real failures: Sino-Metals, Brumadinho, Chinchorro |
 
-1. In EAE, create a solution with the **Full Solution (Windows HMI)** template. It has one application (`APP1`) and one
-   Soft dPAC (`EcoRT_0`), which is what step 4 expects.
-2. The installer of item 4 adds the blocks. (To import them by hand instead, select all the zips of
-   `project/Ossara_TSF/` and of one data list. Keep the file names: EAE reads the block type from them, and reports a
-   missing licence if one does not match.)
-3. Add the client library and tick its editor (Step 1, items 2 and 3). `Standard.OPCUAClient` comes with EAE 25.0. It runs
-   on Soft dPAC, not on M580, M251, M262 or HA Soft dPAC.
-4. Save, **close the solution**, then write the wired application into it:
+`../SETUP.md` gives every click. In short:
+1. In EAE, create a solution with the **Full Solution (Windows HMI)** template, in a local folder (not OneDrive). It has
+   one application (`APP1`) and one Soft dPAC (`EcoRT_0`), which is what the installer expects.
+2. **Close the solution**, then write the wired application into it:
 
    ```
-   python run_demo.py --eae-install "C:\path\to\YourSolution" --live-scenario S2_extreme_storm
+   python run_demo.py --eae-install "C:\path\to\YourSolution" --live-scenario S2_demo
    ```
 
    Add `--auto-approve` for the exact check of Step 6 only: it approves every prompt, so no operator is in the loop.
-   This places the OPC UA blocks, the data list, `TSF_Site` and the scan loop on the Soft dPAC, and sets the connection
-   (namespace, security None), **Enable Client**, and `CATCH` for a real failure. It also adds or refreshes
-   the blocks. It only writes to a new application or one it made itself. Run it again to change scenario.
-5. Open the solution, go to **Deploy and Diagnostic**, and keep the profile **(Local Test)**:
-   - **Action > Runtime Simulation > Start**. If EAE says port 51499 is in use, the installed Soft dPAC service has it:
-     give the simulation another port (System > Logical Devices > expand `EcoRT_0` > Logical Port, for example 51599).
-   - Click the green action button, then **Login**. In the Deploy To Run assistant tick **Clean**, **Deploy device
-     configuration** and **Run**, then **Deploy**. Without the device configuration, Enable Client stays off.
-6. Prove the run with Step 6. To run again, deploy again: EAE puts the model back to the first step itself.
+   The installer:
+   - adds or refreshes the blocks (to import them by hand instead, select all the zips of `project/TailingsGuard_TSF/`
+     and of one data list; keep the file names: EAE reads the block type from them, and reports a missing licence if
+     one does not match);
+   - places the OPC UA blocks, the data list, `TSF_Site` and the scan loop on the Soft dPAC;
+   - references `Standard.OPCUAClient` and switches on its editor (Step 1, items 2 and 3). The library comes with
+     EAE 25.0 and runs on Soft dPAC, not on M580, M251, M262 or HA Soft dPAC;
+   - sets the connection (namespace, security None), **Enable Client**, and `CATCH` for a real failure;
+   - moves Runtime Simulation to port 51599 when 51499 is taken (an installed Soft dPAC service listens there);
+   - writes the HMI (below).
+
+   It only writes to a new application or one it made itself. Run it again to change scenario.
+3. Open the solution. On **Deploy and Diagnostic**, profile **(Local Test)**: tick `EcoRT_0`, **Action > Runtime
+   Simulation > Start**, then the green action button, **Login**, and in the Deploy To Run assistant **Clean**, **Deploy
+   device configuration** (the first time; without it Enable Client stays off) and **Run**, then **Deploy**.
+4. Prove the run with Step 6. To run again, deploy again: EAE puts the model back to the first step itself.
 
 **To wire it by hand instead** of step 4, build the OPC UA link of Step 1, place one `TSF_Site` and one `DataReplay_x`,
 and connect pins by name:
@@ -88,7 +93,7 @@ loop:      both reads and both writes confirmed -> E_SWITCH.EI (G = DataReplay_x
 ```
 
 There is no call that advances the model: it takes one step when both writes have arrived, and answers the reads behind them
-with the new values. One connection keeps its requests in order, so a scan costs one round trip (about 46 ms in EAE's client).
+with the new values. One connection keeps its requests in order, so a scan costs one round trip (about 49 ms in EAE's client).
 
 Switch on `QO` after every OPC UA call and repeat a failed one after a second: a skipped call would lose a scan. For a real
 failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
@@ -98,7 +103,7 @@ failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
 | `DataReplay_Z1` (Sino-Metals) | 1500000.0 |
 | `DataReplay_B1` (Brumadinho) | 3000000.0 |
 | `DataReplay_C1` (Chinchorro) | 34000000.0 |
-| all others | 12000000.0 | 10.0 |
+| all others | 12000000.0 |
 
 **What is checked, and what is not**
 - `--eae-project` compiles every block with EAE's own compiler (`FBTypeCompiler.exe`) when EAE is installed: no
@@ -114,17 +119,20 @@ failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
   S2 was run again after the red pressure alarm got its off-delay: still 0.0000, and the alarm is raised once (37 times before).
 - **In normal mode** (same setup, S2): the prompt held the pumping until it was approved from the Studio, 6.8 simulated
   hours later. Peak 7.913 m, the same as the reference with that delay (`--operator-delay-h 6.83`: level within 0.0006 m).
-- **With the HMI and the present loop** (same setup, `S2_demo`): all three screens showed live values, and the prompt was
-  approved with the **Approve** button, 19.8 simulated hours after it opened. Level and setpoint difference from the
-  reference with that delay: 0.0000 on all 2,304 scans. Each scan took 49 ms, so the run took just under 2 minutes.
-  (That run ended on day 10 and still had the very-high-level trip. `S2_demo` now runs to day 14, after the red pressure
-  alarm clears, and has no trip; it has not been run on EAE's runtime since.)
+- **With the HMI and the present loop** (same setup, `S2_demo`, days 2 to 14, 3,456 scans, no very-high-level trip,
+  17 December 2026): nobody approving, and approved with the HMI's **Approve** button 15.6 simulated hours after the
+  prompt. Both gave a level and setpoint difference of 0.0000 from the reference with the same operator on every scan.
+  Approved: peak 7.96 m, the red pressure alarm clears on day 13.7. Not approved: peak 8.28 m, still red on day 14.
+- **From a new solution** (same day): a fresh **Full Solution (Windows HMI)** solution, set up only with `SETUP.md`
+  (the installer added the client library, its editor and the simulation port), with the renamed model address. Approved
+  from the HMI 9.9 simulated hours after the prompt: 0.0000 level and setpoint difference on all 3,456 scans, peak 7.93 m.
 - **Not checked yet:** the three real failures and the `T_PHASE` demo on EAE's runtime (their packages pass the EAE compiler
   and the generated network matches the reference in `--eae-check`), the HMI buttons other than Approve, a physical
   controller, and an encrypted OPC UA link.
 
 **The HMI.** `--eae-install` writes three screens into the solution: Overview, Approval and Pumps.
-1. Once per solution: create an HMI user in the Studio. The HMI asks for it at every start.
+1. Once per solution: create an HMI user in the Studio (**View > User Management**, **<new user>**; the password needs 8
+   or more characters with an uppercase letter, a lowercase letter and a symbol). The HMI asks for it at every start.
 2. After every install: **Build** in the HMI group of the Home tab, before you deploy.
 3. With the application running: in the Solution Explorer, right-click **Canvases > 1280x980** and choose
    **Start Local HMI**. It can also be started late: it shows the latest values at once.
@@ -183,24 +191,28 @@ The `.fbt` files are generated. Change `fb/*.st`, `glue/*.st` or `tsf/eae_wiring
 ## Step 0: the model on the computer
 
 ```
-python run_demo.py --model-install C:\Users\<you>\OssaraModel
+python run_demo.py --model-install C:\Users\<you>\TailingsGuardModel
 ```
 
 This copies the pond model and the planner to a folder of their own and starts them in the background, without a window.
+It runs on the main Python install (not a virtual environment), so install the packages there first:
+`python -m pip install -r requirements.txt`.
 Run it once, and again after a change to the code. From then on EAE does everything: it starts a run, calls each step
 and can start over at any time.
 
 - **Start with Windows:** run `autostart_on.ps1` from that folder once (no admin rights; `autostart_off.ps1` undoes it).
-  Without it, double-click `Start Ossara model.cmd` after a restart of the PC.
-- **What it listens on:** `opc.tcp://127.0.0.1:48410/ossara/model`, this PC only, security None, anonymous.
+  Without it, double-click `Start TailingsGuard model.cmd` after a restart of the PC.
+- **What it listens on:** `opc.tcp://127.0.0.1:48410/tailingsguard/model`, this PC only, security None, anonymous.
 - **What it did:** `model.log`. Each finished run is in `results/eae_run_<scenario>.csv`.
 
 **Done when:** `model.log` says "Waiting for EAE". Optional check: browse the server with any OPC UA client (for example
-UaExpert). You should see `Objects/Model/In|Out|Rec|Fault|Info` and the methods `Step` and `Start_S2`, `Start_T_PHASE`, ...
+UaExpert). You should see `Objects/Model/In|Out|Rec|Fault|Info` and the methods `Start_S2`, `Start_T_PHASE`, ...
 
 For development, `--model-server` runs the same server in a terminal.
 
 ## Step 1: OPC UA link (proposal phase 2)
+
+`--eae-install` does items 2 to 5 itself; this is how to do them by hand.
 
 1. Create a new solution and add a **Soft dPAC** device (the Simulation dPAC runs on this PC).
 2. Reference the client library: Solution Explorer → right-click the solution → **References** → **Installed
@@ -210,10 +222,10 @@ For development, `--model-server` runs the same server in a terminal.
 4. Check the device's client is on: Logical Devices editor → Properties → **Runtime Configuration →
    Communication → OPCUA → Enable Client** = **True**. It is False in a new solution.
 5. Add an **OPCUA_CONNECT** block:
-   - `ID` = `'MODEL'`, `URI` = `'opc.tcp://127.0.0.1:48410/ossara/model'` (EAE strings take single quotes).
+   - `ID` = `'MODEL'`, `URI` = `'opc.tcp://127.0.0.1:48410/tailingsguard/model'` (EAE strings take single quotes).
    - In the OPC UA Client editor, open its **Security Configuration**: Security Policy **None**, Security Mode
      **None**, Authentication **Anonymous**. A Soft dPAC for Windows client can only connect unsecured.
-   - Add the namespace URI `'urn:ossara:tsf'` and note the index **EAE** gives it (call it `X`; 1 if it is the first).
+   - Add the namespace URI `'urn:tailingsguard:tsf'` and note the index **EAE** gives it (call it `X`; 1 if it is the first).
      Write node IDs with `nsdi=X`, EAE's own index. `ns=` means the server's index, which can change on a restart.
 6. Fire `INIT`, then `CONNECT`. **Done when** `STATUS = Connected`.
 7. Add an **OPCUA_READ** with `CONNECTION_ID` from `OPCUA_CONNECT.CONNECTION`, one node `NODE_ID1 =
@@ -431,13 +443,14 @@ source.
 **Scan order.** The new blocks go around the water-control blocks. Each line is an event chain (CNF → next REQ):
 
 ```
-READ #1.CNF -> READ #2.REQ -> READ #2.CNF -> DataReplay.REQ -> SYMLINK
+both reads and both writes confirmed -> DataReplay.REQ -> SYMLINK
 -> LifecycleManager.REQ -> PumpStation.STATUS -> OutflowAllocator.STATUS -> TSF_WaterControl.REQ
 -> OutflowAllocator.REQ -> PumpStation.REQ -> DecantControl.REQ -> MakeupValveControl.REQ
 -> DepositionControl.REQ -> SeepageControl.REQ -> SeepageMonitor.REQ -> SpillwayMonitor.REQ -> TrendMonitor.REQ
 -> TreatmentControl.REQ -> DesignBasisGuard.REQ -> InspectionScheduler.REQ -> AlarmPack2.REQ
 -> SurveillanceStatus.REQ -> EventLog.REQ -> PumpsDevice.REQ -> DecantDevice.REQ -> SumpPumpsDevice.REQ
--> SpigotsDevice.REQ -> ValveDevice.REQ (make-up, treatment) -> WRITE #1.REQ -> WRITE #1.CNF -> WRITE #2.REQ -> WRITE #2.CNF -> CALL.REQ
+-> SpigotsDevice.REQ -> ValveDevice.REQ (make-up, treatment)
+-> WRITE #1.REQ, WRITE #2.REQ, READ #1.REQ, READ #2.REQ (fired together; the model steps when both writes are in)
 ```
 
 This order is `Site.status()` then `Site._scan_agent()` in `tsf/application.py`. Where a block reads another block's
@@ -521,10 +534,10 @@ Buttons should give a one-scan pulse: the blocks latch what they need.
 ## Step 6: prove EAE matches the reference
 
 1. Deploy the EAE application and let it run to the end of the data list. The model then writes
-   `results/eae_run_S2_extreme_storm.csv` in its own folder (`OssaraModel`).
+   `results/eae_run_S2_extreme_storm.csv` in its own folder (`TailingsGuardModel`).
 2. Compare:
    ```
-   python run_demo.py --compare-eae C:\Users\<you>\OssaraModel\results/eae_run_S2_extreme_storm.csv --live-scenario S2_extreme_storm
+   python run_demo.py --compare-eae C:\Users\<you>\TailingsGuardModel\results/eae_run_S2_extreme_storm.csv --live-scenario S2_extreme_storm
    ```
 
 **Done when:** PASS, meaning a peak level within 0.02 m and the same mode sequence as the reference.
@@ -560,7 +573,7 @@ For each one:
    with `--live-scenario <name>` does all of this (`Z1_sino_metals_2025`, `B1_brumadinho_2018` or `C1_chinchorro_2024`).
    For Chinchorro the server gives the optimizer the forecast as it was actually issued.
 2. Run to the end of the list, then compare:
-   `python run_demo.py --compare-eae C:\Users\<you>\OssaraModel\results\eae_run_<name>.csv --live-scenario <name>`.
+   `python run_demo.py --compare-eae C:\Users\<you>\TailingsGuardModel\results\eae_run_<name>.csv --live-scenario <name>`.
 3. Expected (reference, `docs/INCIDENTS.md`):
    - Sino-Metals: erosion found after 21.8 h; 9,344 m³ released (today's routine: 6.8 days, 108,828 m³).
    - Brumadinho: pressure rise reported after 6.9 days; never red (today's routine: 179 h at red, never reported).
@@ -629,7 +642,7 @@ a firewall or DMZ between the IT and supervisory zones, and logging of OPC UA se
 |---|---|
 | OPCUA_CONNECT never Connected | model server running; URI uses 127.0.0.1 and port 48410; security None / Anonymous; Windows firewall allows python on private networks |
 | OPC UA blocks give -100 | the client is off: set **Enable Client** to True, then deploy with **Deploy device configuration** ticked |
-| READ gives -355, "node does not exist" (the log also says "Datatype mismatch") | write `nsdi=X`, with the index EAE gave `urn:ossara:tsf` in the client editor. `ns=X` is the server's index |
+| READ gives -355, "node does not exist" (the log also says "Datatype mismatch") | write `nsdi=X`, with the index EAE gave `urn:tailingsguard:tsf` in the client editor. `ns=X` is the server's index |
 | "Invalid component name" on compile | a block instance has the name of an ST keyword or function (seen: `IN`, `SEL`). `FBTypeCompiler.exe` accepts these, the Studio does not |
 | An OPC UA block shows "Can't load element" | its node list changed, so the Studio gives it a new type name: see `HASH` in `tsf/eae_app.py` |
 | Runtime log | `%LOCALAPPDATA%\Schneider Electric\LocalTest\<solution>\EcoRT_0\log\log.txt` |

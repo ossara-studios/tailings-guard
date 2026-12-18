@@ -1,5 +1,5 @@
 @echo off
-rem Ossara TSF demo - Windows. Double-click, or run from a terminal with options, e.g.
+rem TailingsGuard demo - Windows. Double-click, or run from a terminal with options, e.g.
 rem   run_windows.bat --opcua-check
 rem First run creates a local Python environment (.venv) and installs the packages (needs internet once).
 setlocal

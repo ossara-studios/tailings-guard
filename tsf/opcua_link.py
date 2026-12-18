@@ -13,7 +13,7 @@ EAE did not fetch before the next one, which would mean the order was not kept.
 
 The server (--model-install) runs in the background and waits: EAE starts, drives and restarts every run.
 
-Namespace urn:ossara:tsf, string NodeIds such as "ns=2;s=Model.Out.L1" (index printed at start-up). Lost
+Namespace urn:tailingsguard:tsf, string NodeIds such as "ns=2;s=Model.Out.L1" (index printed at start-up). Lost
 sensors are published with an OPC UA Bad status, which EAE sees as the quality of a VTQ input.
 Security: None and anonymous, because a Soft dPAC for Windows OPC UA client only connects unsecured.
 """
@@ -33,7 +33,7 @@ from .devices import Devices
 from .eae_fbs import ALARM_BITS, ALARM2_BITS
 from .plant import LOG_HEADER
 
-NS = "urn:ossara:tsf"
+NS = "urn:tailingsguard:tsf"
 DT, BT, ST = ua.VariantType.Double, ua.VariantType.Boolean, ua.VariantType.String
 NO_REC = -1e18
 N = nodes.N_PUMPS
@@ -125,7 +125,7 @@ class ModelServer:
         srv = Server()
         await srv.init()
         srv.set_endpoint(self.url)
-        srv.set_server_name("Ossara TSF model")
+        srv.set_server_name("TailingsGuard model")
         srv.set_security_policy([ua.SecurityPolicyType.NoSecurity])
         idx = await srv.register_namespace(NS)
         root = await srv.nodes.objects.add_object(ua.NodeId("Model", idx), ua.QualifiedName("Model", idx))
@@ -348,7 +348,7 @@ def build(scn, strategy="predictive", record=None, days=None):
 
 async def _check(scn, strategy, days, port):
     _quiet()
-    url = f"opc.tcp://127.0.0.1:{port}/ossara/model"
+    url = f"opc.tcp://127.0.0.1:{port}/tailingsguard/model"
     # the server opens on another run, as after a finished one: EAE's Start call has to bring up the right one
     start = next((k for k, v in nodes.RUNS.items() if v == scn), None) if strategy == "predictive" else None
     run = build(scn, strategy, days=days)
@@ -376,10 +376,10 @@ def check(scn="S2_extreme_storm", strategy="predictive", days=14, port=48410):
 async def _serve(port, out_dir, scn, record, days, host):
     _quiet()
     out_csv = f"{out_dir}/eae_run_{scn}.csv" if record else None
-    server = ModelServer(f"opc.tcp://{host}:{port}/ossara/model", build(scn, record=record, days=days), out_dir, out_csv)
+    server = ModelServer(f"opc.tcp://{host}:{port}/tailingsguard/model", build(scn, record=record, days=days), out_dir, out_csv)
     server.ready = {scn: build(scn) for scn in DEMOS}   # a demo needs the days before its start: done once, here
     idx = await server.start()
-    print(f"pond model and planner ready: opc.tcp://{host}:{port}/ossara/model   (security None, anonymous)")
+    print(f"pond model and planner ready: opc.tcp://{host}:{port}/tailingsguard/model   (security None, anonymous)")
     print(f"namespace {NS} = index {idx}. Waiting for EAE, which starts the run (Model.Start_...).", flush=True)
     last = 0
     try:
@@ -407,7 +407,7 @@ async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
     p, site, server = run["p"], run["site"], None
     start = next((k for k, v in nodes.RUNS.items() if v == scn), None) if not (rehearse_port or record or days) else None
     if rehearse_port:                                   # model server in the same process (rehearsal)
-        url = f"opc.tcp://127.0.0.1:{rehearse_port}/ossara/model"
+        url = f"opc.tcp://127.0.0.1:{rehearse_port}/tailingsguard/model"
         server = ModelServer(url, run, out_csv=out_csv)
         await server.start()
 
@@ -425,7 +425,7 @@ async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
             await server.stop()
 
 
-def standin(scn="S2_extreme_storm", record=None, url="opc.tcp://127.0.0.1:48410/ossara/model", speed=None,
+def standin(scn="S2_extreme_storm", record=None, url="opc.tcp://127.0.0.1:48410/tailingsguard/model", speed=None,
             days=None, rehearse_port=None, out_csv=None):
     try:
         asyncio.run(_standin(scn, record, url, speed, days, rehearse_port, out_csv))

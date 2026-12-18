@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ossara TSF demo: one entry point for everything. Works the same on Windows, macOS and Linux.
+"""TailingsGuard demo: one entry point for everything. Works the same on Windows, macOS and Linux.
 
   python run_demo.py                  all 17 storm scenarios x 3 strategies, figures and summary  (~2 min)
   python run_demo.py S2_extreme_storm only the named scenario(s)
@@ -647,7 +647,7 @@ def cmd_eae_project():
     need("numpy")
     from tsf import eae_network, eae_project
     packs = eae_project.build()
-    app, ok = packs["Ossara_TSF"], True
+    app, ok = packs["TailingsGuard_TSF"], True
     every = {n: t for types in packs.values() for n, t in types.items()}
     print(f"{len(every)} block types written to eae/project/ ({len(packs)} import packages).")
     xml = eae_network.generated_xml(every)
@@ -745,7 +745,7 @@ def main():
                     help="run the generated EAE network in every scenario against the Python reference (about 1 min)")
     ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
     ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
-    ap.add_argument("--url", default="opc.tcp://127.0.0.1:48410/ossara/model", help="model server for --eae-standin")
+    ap.add_argument("--url", default="opc.tcp://127.0.0.1:48410/tailingsguard/model", help="model server for --eae-standin")
     ap.add_argument("--speed", type=float, default=None,
                     help="live modes: simulated seconds per real second (e.g. 1200 = 1 day in 72 s)")
     ap.add_argument("--port", type=int, default=48410)
