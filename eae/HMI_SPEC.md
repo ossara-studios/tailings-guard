@@ -68,7 +68,7 @@ answers "do I need to do anything?".
 | Latest events | `EventLog.E_T[0..3]`, `E_CODE[0..3]`, `COUNT` (names: `AlarmPack.st` bits 0–16, `AlarmPack2.st` bits 32+) |
 
 The whole tile row is also sent to the model as `Model.In.StatusWord` (2 bits per tile), so a remote site or a
-report can read it without EAE.
+report can read it from the model without connecting to the controller.
 
 ## 2. Pond and design basis
 

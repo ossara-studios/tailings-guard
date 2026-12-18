@@ -208,7 +208,6 @@ and can start over at any time.
 **Done when:** `model.log` says "Waiting for EAE". Optional check: browse the server with any OPC UA client (for example
 UaExpert). You should see `Objects/Model/In|Out|Rec|Fault|Info` and the methods `Start_S2`, `Start_T_PHASE`, ...
 
-For development, `--model-server` runs the same server in a terminal.
 
 ## Step 1: OPC UA link (proposal phase 2)
 
@@ -345,9 +344,9 @@ always bounded (approval gate, guards, ramp, pump capacity). Too low or invalid 
 - **Watchdog**: a NaN, negative or above-capacity value counts as invalid (`REC_QMAX` = installed outflow:
   three pumps plus the decant at the crest; in closure the recommendation is total outflow, not pumping only). It is handled like a
   stale recommendation (FALLBACK to level control) and raises alarm `REC_INVALID`; `BAD_COUNT` counts them. The
-  NaN test is `REC_Q <> REC_Q`. **Check on the target runtime** that this is TRUE for NaN (IEEE 754): write NaN
-  to `Model.Rec.Q` from the model server (`--model-server` has no switch for it; set it in a Python shell) and
-  watch the alarm.
+  NaN test is `REC_Q <> REC_Q`. **Check on the target runtime** that this is TRUE for NaN (IEEE 754): make the
+  model publish NaN on `Model.Rec.Q` for one run (in `tsf/opcua_link.py`, then `--model-install` again) and watch
+  the alarm. The self-test checks the same case on the reference blocks.
 - **ModeSelect**: a valid recommendation is never applied below a floor: the smaller of level control's flow and
   plant demand, less `REC_FLOOR_TOL`, never above `CAP`. Under the floor it is raised and alarm `REC_LOW` is set.
   Under it for `REC_LOW_S` (1 h), EAE falls back to level control.
@@ -604,8 +603,7 @@ results from the whole runs. `--compare-eae` compares a short version with the s
 `DataReplay_B1_brumadinho_2018.st` is far over EAE's 64 KB instance limit as one block. The generated `DataReplay_B1` splits it
 over 23 blocks, which EAE's compiler accepts; check early that the Soft dPAC has the memory for it (about 1.1 MB of data).
 
-Rehearse any of them on one PC without EAE:
-`python run_demo.py --rehearse --live-scenario <name> --speed 20000`.
+Each of them runs only in EAE: install it with `--eae-install SOLUTION_FOLDER --live-scenario <name>` (`SETUP.md`).
 
 ## Security: IEC 62443 zones and conduits
 

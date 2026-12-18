@@ -1,6 +1,6 @@
 # Setting up TailingsGuard on a new computer
 
-TailingsGuard runs in EcoStruxure Automation Expert (EAE). EAE runs the data, the control logic, the pumps and valves,
+TailingsGuard runs only in EcoStruxure Automation Expert (EAE); there is no other way to run it. EAE runs the data, the control logic, the pumps and valves,
 the alarms, the approvals and the HMI. The only thing on the computer outside EAE is the pond model and its pumping
 planner: a small background program with no window, which EAE starts and calls on every scan. After setup, you work in
 EAE only.
@@ -42,7 +42,7 @@ python -m pip install -r requirements.txt
 
 Install them into the main Python, not a virtual environment: the model runs on the main Python, so it keeps working
 even if the project folder is moved or deleted. (The one-click scripts in the README use a `.venv` for the offline
-analysis; that is separate.) Run the commands of steps 3 and 5 from the `tailings-guard` folder.
+analysis; that is separate, and does not run TailingsGuard.) Run the commands of steps 3 and 5 from the `tailings-guard` folder.
 
 ## 3. Install the model
 

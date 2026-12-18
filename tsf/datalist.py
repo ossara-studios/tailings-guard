@@ -1,6 +1,6 @@
 """The data list EAE steps through: one row of exogenous inputs per 5-minute scan.
 
-The same list feeds the offline runs, the Python EAE stand-in and the EAE application (exported as CSV and as
+The same list feeds the offline runs, the OPC UA test and the EAE application (exported as CSV and as
 Structured Text array initialisers by the port kit), so every run sees identical inputs.
 """
 import csv

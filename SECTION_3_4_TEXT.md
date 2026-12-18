@@ -10,7 +10,7 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
   continuously, so nothing waits for the next round, and it asks a person before anything unusual.
 
 **The folder contains:**
-- a Python model of the facility: pond, beach and spigots, decant, seepage and toe sump, treatment within a
+- the EAE application (the product, below) and a Python model of the facility it controls: pond, beach and spigots, decant, seepage and toe sump, treatment within a
   discharge permit, spillway, dam-wall pore-pressure stand-in, 3-pump reclaim station, plant water tank;
 - a manual-routine baseline: today's OMS rounds, with the hours they take;
 - a forecast optimizer;
@@ -24,9 +24,11 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
 No login needed. All graphs are already in `results/`.
 
 **To run the product** you need EcoStruxure Automation Expert 25 and Python 3.9 or newer: `SETUP.md` sets it up
-on a new computer, and from then on everything runs in EAE.
+on a new computer, and from then on everything runs in EAE. TailingsGuard runs only in EAE; there is no other way to
+run it.
 
-**To reproduce the results** (no EAE needed) you need Python 3.9 or newer.
+**To reproduce the analysis** (no EAE needed) you need Python 3.9 or newer. This runs the Python reference model the
+results come from, not TailingsGuard.
 - On Windows, double-click `run_windows.bat`.
 - On macOS or Linux, run `sh run_mac_linux.sh` in a terminal.
 

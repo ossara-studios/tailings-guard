@@ -1,9 +1,12 @@
 @echo off
-rem TailingsGuard demo - Windows. Double-click, or run from a terminal with options, e.g.
-rem   run_windows.bat --opcua-check
+rem TailingsGuard analysis - Windows. Reproduces the simulations and graphs in results\ and docs\.
+rem This does not run TailingsGuard: the product runs only in EcoStruxure Automation Expert (see SETUP.md).
+rem Double-click, or run from a terminal with options, e.g.   run_windows.bat --life
 rem First run creates a local Python environment (.venv) and installs the packages (needs internet once).
 setlocal
 cd /d "%~dp0"
+echo TailingsGuard analysis: reproduces results\ and docs\. The product itself runs only in EAE (SETUP.md).
+echo.
 
 set "PY="
 where py >nul 2>nul && set "PY=py -3"

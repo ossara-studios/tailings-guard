@@ -1,9 +1,12 @@
 #!/bin/sh
-# TailingsGuard demo - macOS / Linux. In a terminal:   sh run_mac_linux.sh            (everything)
-#                                                    sh run_mac_linux.sh --opcua-check
+# TailingsGuard analysis - macOS / Linux. Reproduces the simulations and graphs in results/ and docs/.
+# This does not run TailingsGuard: the product runs only in EcoStruxure Automation Expert on Windows (see SETUP.md).
+# In a terminal:   sh run_mac_linux.sh            (everything)
+#                  sh run_mac_linux.sh --life
 # First run creates a local Python environment (.venv) and installs the packages (needs internet once).
 set -e
 cd "$(dirname "$0")"
+echo "TailingsGuard analysis: reproduces results/ and docs/. The product itself runs only in EAE on Windows (SETUP.md)."
 
 PY=""
 for c in python3 python; do
