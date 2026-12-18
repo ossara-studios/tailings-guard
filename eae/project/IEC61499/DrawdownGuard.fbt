@@ -34,7 +34,7 @@
       <VarDeclaration Name="QIN" Type="LREAL" Comment="m3/s, from InflowEstimator" />
       <VarDeclaration Name="VALID" Type="BOOL" Comment="from InflowEstimator" />
       <VarDeclaration Name="AMBER" Type="BOOL" Comment="from PiezoCheck" />
-      <VarDeclaration Name="HH" Type="BOOL" />
+      <VarDeclaration Name="HH" Type="BOOL" Comment="HighLevelAlarm.HH: very high level" />
       <VarDeclaration Name="H" Type="LREAL" Comment="m" />
       <VarDeclaration Name="DD_MAX" Type="LREAL" InitialValue="0.30" Comment="m/day, LifecycleManager.DD_MAX" />
       <VarDeclaration Name="A0" Type="LREAL" InitialValue="300000.0" />

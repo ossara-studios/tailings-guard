@@ -21,7 +21,7 @@ VAR_INPUT
     L2_FAULT : BOOL;            (* LevelSelect.L2_FAULT *)
     PP_LOST : BOOL;             (* PiezoCheck.PP_LOST *)
     AMBER : BOOL;               (* PiezoCheck.AMBER *)
-    HH : BOOL;                  (* HighLevelInterlock.HH *)
+    HH : BOOL;                  (* HighLevelAlarm.HH *)
     RATE : LREAL;               (* m/day, from InflowEstimator *)
     RATE_VALID : BOOL;          (* InflowEstimator.VALID *)
     RAIN : LREAL;               (* mm/h, rain gauge (data list) *)

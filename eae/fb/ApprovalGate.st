@@ -6,7 +6,6 @@ FUNCTION_BLOCK ApprovalGate
    Events: REQ -> ALGORITHM REQ -> CNF *)
 VAR_INPUT
     MODE : INT;                 (* from ModeSelect *)
-    HH : BOOL;                  (* from HighLevelInterlock *)
     Q_IN : LREAL;               (* m3/s *)
     DEMAND : LREAL;             (* m3/s *)
     T : LREAL;                  (* s *)
@@ -45,7 +44,7 @@ Q_OUT := Q_IN;
 PENDING := FALSE;
 A_PENDING := FALSE;
 A_REJECTED := FALSE;
-IF (MODE = 1) AND NOT HH THEN
+IF MODE = 1 THEN
     IF Q_IN > band THEN
         IF NOT active THEN
             active := TRUE;

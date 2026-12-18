@@ -190,7 +190,7 @@ def run(scn, strat, days=None, overrides=None, weather_csv=None):
 
 # Short live demos: (full run, first day, last day). They start just before the story begins, not at day 0. Sino-Metals:
 # erosion starts on day 30; Brumadinho: the pressure starts to rise on day 60; Chinchorro: the storm starts on day 12.
-DEMOS = {"S2_demo": ("S2_extreme_storm", 2, 10), "T_PHASE_demo": ("T_PHASE", 4, 14.5),
+DEMOS = {"S2_demo": ("S2_extreme_storm", 2, 14), "T_PHASE_demo": ("T_PHASE", 4, 14.5),
          "Z1_demo": ("Z1_sino_metals_2025", 28, 36), "B1_demo": ("B1_brumadinho_2018", 59, 76.5),
          "C1_demo": ("C1_chinchorro_2024", 9, 16)}
 

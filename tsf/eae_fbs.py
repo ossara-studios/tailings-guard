@@ -18,8 +18,8 @@ ST_OK, ST_BAD_QUALITY, ST_OUT_OF_RANGE, ST_FROZEN, ST_SPIKE = 0, 1, 2, 3, 4
 STATUS_NAME = ["OK", "BAD_QUALITY", "OUT_OF_RANGE", "FROZEN", "SPIKE"]
 
 # Operating mode (INT)
-M_LEVEL_CONTROL, M_PREDICTIVE, M_FALLBACK, M_SAFE, M_HH = 0, 1, 2, 3, 4
-MODE_NAME = ["LEVEL_CONTROL", "PREDICTIVE", "FALLBACK", "SAFE", "HH"]
+M_LEVEL_CONTROL, M_PREDICTIVE, M_FALLBACK, M_SAFE = 0, 1, 2, 3
+MODE_NAME = ["LEVEL_CONTROL", "PREDICTIVE", "FALLBACK", "SAFE"]
 
 # Alarm word (DWORD): bit i is set while alarm ALARM_BITS[i] is active
 ALARM_BITS = ["LEVEL_DISAGREE", "L1_FAULT", "L2_FAULT", "LEVEL_LOST", "PP_LOST", "FORECAST_CAPACITY",
@@ -302,21 +302,20 @@ class ModeSelect:
             self.low_last = False
 
 
-class HighLevelInterlock:
-    """Above h_hh the pumps run at full capacity, overriding everything except the dry-run interlock.
-    Resets at h_hh_reset (deadband)."""
+class HighLevelAlarm:
+    """Alarm LEVEL_HH: on above h_hh, off below h_hh_reset (deadband). It only warns: the pump setpoint is not
+    changed."""
 
     def __init__(self, p: P):
         self.p = p
-        self.H, self.CAP, self.Q_IN = 0.0, 0.0, 0.0           # inputs
-        self.HH, self.Q_OUT = False, 0.0                      # outputs
+        self.H = 0.0                                          # input
+        self.HH = False                                       # output
         self.hh = False
 
     def run(self):
         p = self.p
         self.hh = self.H > (p.h_hh_reset if self.hh else p.h_hh)
         self.HH = self.hh
-        self.Q_OUT = self.CAP if self.hh else self.Q_IN
 
 
 class ApprovalGate:
@@ -325,7 +324,7 @@ class ApprovalGate:
 
     def __init__(self, p: P):
         self.p, self.HOLD_S = p, p.approve_hold_s
-        self.MODE, self.HH, self.Q_IN, self.DEMAND, self.T = M_LEVEL_CONTROL, False, 0.0, 0.0, 0.0
+        self.MODE, self.Q_IN, self.DEMAND, self.T = M_LEVEL_CONTROL, 0.0, 0.0, 0.0
         self.APPROVE = self.REJECT = False                    # inputs (HMI buttons)
         self.Q_OUT, self.PENDING, self.A_PENDING, self.A_REJECTED = 0.0, False, False, False
         self.PROMPT_ACTIVE, self.PROMPT_T = False, 0.0        # outputs (HMI prompt)
@@ -340,7 +339,7 @@ class ApprovalGate:
         p, t = self.p, self.T
         band = self.DEMAND + p.approve_band
         self.Q_OUT, self.PENDING, self.A_PENDING, self.A_REJECTED = self.Q_IN, False, False, False
-        if self.MODE == M_PREDICTIVE and not self.HH:
+        if self.MODE == M_PREDICTIVE:
             if self.Q_IN > band:
                 if not self.active:
                     self.active, self.prompt_t, self.answer, self.inband = True, t, ANS_NONE, False
@@ -373,18 +372,17 @@ class ApprovalGate:
 
 
 class ContingencyPondGuard:
-    """No transfers into a contingency pond above cp_high. The HH interlock overrides this only when the dam is
-    about to overtop (freeboard below cp_spill_free): then an overflow of the contingency pond is accepted to keep
-    water off the wall. Otherwise a full contingency pond is never pumped into, since its overflow is a release."""
+    """No transfers into a contingency pond above cp_high: its overflow is a release, so a full contingency pond is
+    never pumped into."""
 
     def __init__(self, p: P):
         self.p = p
-        self.Q_IN, self.CP_FRAC, self.HH, self.DEMAND, self.H = 0.0, 0.0, False, 0.0, p.h_op
+        self.Q_IN, self.CP_FRAC, self.DEMAND = 0.0, 0.0, 0.0
         self.Q_OUT, self.CP_FULL = 0.0, False
 
     def run(self):
         p = self.p
-        self.CP_FULL = self.CP_FRAC >= p.cp_high and not (self.HH and self.H >= p.crest - p.cp_spill_free)
+        self.CP_FULL = self.CP_FRAC >= p.cp_high
         self.Q_OUT = min(self.Q_IN, self.DEMAND) if self.CP_FULL else self.Q_IN
 
 
@@ -422,17 +420,17 @@ class PorePressureGuard:
 
 
 class RampLimiter:
-    """Setpoint changes limited to ramp_up / ramp_down per scan. HH may step straight up to capacity."""
+    """Setpoint changes limited to ramp_up / ramp_down per scan."""
 
     def __init__(self, p: P):
         self.p = p
-        self.Q_IN, self.Q_LAST, self.HH, self.CAP = 0.0, 0.0, False, 0.0
+        self.Q_IN, self.Q_LAST = 0.0, 0.0
         self.Q_OUT = 0.0
 
     def run(self):
         p = self.p
         lo = self.Q_LAST - p.ramp_down
-        hi = self.CAP if self.HH else self.Q_LAST + p.ramp_up
+        hi = self.Q_LAST + p.ramp_up
         self.Q_OUT = min(max(self.Q_IN, lo), hi)
 
 
@@ -475,7 +473,7 @@ class TSF_WaterControl:
         self.inflow = make("InflowEstimator", p)
         self.wd = make("Watchdog", p)
         self.mode = make("ModeSelect", p, use_optimizer=use_optimizer)
-        self.hhi = make("HighLevelInterlock", p)
+        self.hhi = make("HighLevelAlarm", p)
         self.gate = make("ApprovalGate", p)
         self.cpg = make("ContingencyPondGuard", p)
         self.ddg = make("DrawdownGuard", p)
@@ -519,17 +517,17 @@ class TSF_WaterControl:
         ms.DEMAND, ms.CAP, ms.T = self.DEMAND, self.CAP, self.T
         ms.run()
         hhi = self.hhi
-        hhi.H, hhi.CAP, hhi.Q_IN = h, self.CAP, ms.Q_REQ
+        hhi.H = h
         hhi.run()
         g = self.gate
         gb = self.gbase
         gb.DEMAND, gb.LQ, gb.PLANT_ON = self.DEMAND, lc.Q, self.PLANT_ON
         gb.run()
-        g.MODE, g.HH, g.Q_IN, g.DEMAND, g.T = ms.MODE, hhi.HH, hhi.Q_OUT, gb.Q, self.T
+        g.MODE, g.Q_IN, g.DEMAND, g.T = ms.MODE, ms.Q_REQ, gb.Q, self.T
         g.APPROVE, g.REJECT = self.APPROVE, self.REJECT
         g.run()
         cpg = self.cpg
-        cpg.Q_IN, cpg.CP_FRAC, cpg.HH, cpg.DEMAND, cpg.H = g.Q_OUT, self.CP_FRAC, hhi.HH, self.DEMAND, h
+        cpg.Q_IN, cpg.CP_FRAC, cpg.DEMAND = g.Q_OUT, self.CP_FRAC, self.DEMAND
         cpg.run()
         ddg = self.ddg
         ddg.Q_IN, ddg.RATE, ddg.QIN, ddg.VALID, ddg.AMBER, ddg.HH, ddg.H = (cpg.Q_OUT, inf.RATE, inf.QIN, inf.VALID,
@@ -540,7 +538,7 @@ class TSF_WaterControl:
         ppg.Q_IN, ppg.RED, ppg.QIN, ppg.VALID, ppg.CAP = ddg.Q_OUT, pz.RED, inf.QIN, inf.VALID, self.CAP
         ppg.run()
         rl = self.ramp
-        rl.Q_IN, rl.Q_LAST, rl.HH, rl.CAP = ppg.Q_OUT, self.q_last, hhi.HH, self.CAP
+        rl.Q_IN, rl.Q_LAST = ppg.Q_OUT, self.q_last
         rl.run()
         pil = self.pil
         pil.Q_IN, pil.LEVEL_OK, pil.H, pil.CAP = rl.Q_OUT, sel.LEVEL_OK, h, self.CAP
@@ -555,7 +553,7 @@ class TSF_WaterControl:
             if f:
                 word |= 1 << i
         self.Q_SP, self.ALARMS = pil.Q_OUT, word
-        self.MODE = M_HH if (hhi.HH and ms.MODE != M_SAFE) else ms.MODE
+        self.MODE = ms.MODE
         self.H, self.RU, self.RATE, self.QIN, self.QIN_VALID = h, pz.RU, inf.RATE, inf.QIN, inf.VALID
         self.PENDING, self.PROMPT_ACTIVE, self.PROMPT_T = g.PENDING, g.PROMPT_ACTIVE, g.PROMPT_T
 

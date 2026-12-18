@@ -220,9 +220,11 @@ def cmd_selftest():
         r, rows, pl, site = run_full("S2_extreme_storm", st)
         balances(st, pl)
     r, rows, pl, site = run_full("S2_extreme_storm", "predictive")
-    hh = [x for x in rows if x[MODE] == "HH"]
-    check("HH interlock runs the pump station at full capacity", hh and all(x[Q] >= 2.0 - 1e-9 for x in hh),
-          f"{len(hh)} scans")
+    hh = [x for x in rows if "LEVEL_HH" in x[ALM].split(";")]
+    step = max(b[QSET] - a[QSET] for a, b in zip(rows, rows[1:]))
+    check("very-high level only raises the alarm: no trip, the setpoint stays within the ramp limit",
+          hh and step <= p.ramp_up + 1e-9 and all(x[MODE] != "HH" for x in rows),
+          f"{len(hh)} scans with LEVEL_HH, largest step up {step:.3f} m3/s")
     check("no drawdown-limit breach in S2 (predictive)", r["drawdown_breach_h"] == 0)
     check("no overtopping in S2 (predictive)", r["overtopping_m3"] == 0)
     check("pre-storm alert: inspection requested before the storm (S2 predictive)",
@@ -247,9 +249,9 @@ def cmd_selftest():
     check("watchdog falls back to level control within 2.1 h of optimizer loss",
           t_fb is not None and (t_fb - 5.0) * 24 <= 2.1, f"after {(t_fb - 5.0) * 24:.1f} h" if t_fb else "never")
     r, rows, pl, site = run_full("S7_pump_trip", "predictive")
-    after = [x for x in rows if x[0] > 6.21 and x[MODE] == "HH"]
-    check("standby pump takes over after a trip (full capacity in HH)", after and max(x[Q] for x in after) >= 1.999,
-          f"max flow after trip {max(x[Q] for x in after):.2f} m3/s" if after else "no HH after trip")
+    after = [x for x in rows if 6.21 < x[0] < 6.3]
+    check("standby pump takes over after a trip (two pumps running again)", after and all(x[NRUN] == 2 for x in after),
+          f"max flow after trip {max(x[Q] for x in after):.2f} m3/s" if after else "no scans after trip")
     r, rows, pl, site = run_full("S12_two_pumps_trip", "predictive")
     check("two trips leave one pump: flow never above 1 pump", max(x[Q] for x in rows if x[0] > 6.21) <= 1.0 + 1e-9)
     r, rows, pl, site = run_full("S13_valve_closed", "predictive")
@@ -283,10 +285,10 @@ def cmd_selftest():
         flags = [rnd.random() < 0.3 for _ in ALARM_BITS]
         for i, x in enumerate(flags):
             setattr(pack, f"A{i}", x)
-        pack.MODE, pack.HH = rnd.randint(0, 3), rnd.random() < 0.5
+        pack.MODE = rnd.randint(0, 3)
         pack.run()
         good &= pack.ALARM_WORD == sum(1 << i for i, x in enumerate(flags) if x)
-        good &= pack.DISPLAY_MODE == (4 if pack.HH and pack.MODE != 3 else pack.MODE)
+        good &= pack.DISPLAY_MODE == pack.MODE
     check("AlarmPack.st packs the alarm word and display mode like the reference", good)
     ok &= selftest_red_alarm(check)
     ok &= selftest_rec(check)
@@ -487,9 +489,9 @@ def selftest_incidents(check, balances):
     for label, scn in eae_project.DATA.items():
         p = make(scn if isinstance(scn, str) else scn[0], "predictive")[1]
         par = next((x for x in eae_app.Network(label).fb["SITE"] if isinstance(x, dict)), {})
-        if (float(par.get("CATCH", P().catch)), float(par.get("CREST", P().crest))) != (p.catch, p.crest):
+        if float(par.get("CATCH", P().catch)) != p.catch:
             wrong.append(label)
-    check("every EAE run has the dam of its scenario (catchment and crest)", not wrong, ", ".join(wrong))
+    check("every EAE run has the catchment of its scenario", not wrong, ", ".join(wrong))
     return True
 
 

@@ -53,8 +53,6 @@ class P:
     cp_cap: float = 1.0e6        # m3 capacity
     cp_init: float = 0.0         # m3 at start (empty, so make-up water use is visible)
     cp_high: float = 0.95        # fraction full at which EAE blocks transfers
-    cp_spill_free: float = 0.5   # m freeboard below which the HH interlock may still pump into a full contingency
-                                 # pond (its overflow is a release: accepted only when the dam is about to overtop)
     cp_return_max: float = 0.5   # m3/s max return flow to the plant water tank
     cp_return_below: float = 0.7  # tank fraction below which the contingency pond starts returning water
 
@@ -78,8 +76,8 @@ class P:
     ru_red: float = 0.95
     ru_hyst: float = 0.02        # deadband on the trigger levels
     ru_red_off_delay_s: float = 3600.0  # s of valid readings below the deadband before red clears (raising is immediate)
-    h_hh: float = 7.7            # m very-high-level interlock (trip)
-    h_hh_reset: float = 7.6      # m interlock reset (deadband stops chattering on sensor noise)
+    h_hh: float = 7.7            # m very-high-level alarm (warns only, no trip)
+    h_hh_reset: float = 7.6      # m alarm reset (deadband stops chattering on sensor noise)
     h_alarm: float = 7.5         # m high-level alarm (operator action in the fixed-rules baseline)
 
     # --- pore-pressure stand-ins (NOT a geotechnical model) ---

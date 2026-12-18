@@ -73,7 +73,7 @@ not claim the real dams would have survived.
 |---|---|---|---|
 | **Brumadinho, Brazil (2019), care & maintenance:** an idle dam with a high water level in the wall. The dewatering line is disconnected for 2 weeks and the wet season raises the pressure. Piezometers are read monthly and the emergency readings are not passed on. | Wall pressure at the red (emergency) level with no one told | **Reproduced:** red from 18 Jan, 179 h, never reported | **Not reproduced:** pressure rise **reported** 7 days after it starts; never red at the chosen rate (at a faster rise it reaches red too, but has reported it days before); part of the margin is its lower care & maintenance level (5.0 m vs 5.5 m) |
 | **Sino-Metals, Zambia (2025), operation:** internal erosion through a wall in the wet season. The lower compartment is already 95 % full and no inspection records are kept. | Erosion running more than 3 days before anyone knows | **Reproduced:** found after 6.8 days; 108,828 m³ released | **Not reproduced:** found in 22 h; 9,344 m³ released (about 90 % less; found within 1.5 days at every erosion rate tried) |
-| **Chinchorro, Chile (2024), closure:** a frontal storm, 87 mm on 13 June, while the pond is being dewatered (no plant; decant, permit-limited treatment and the contingency pond are the only outlets). The agent gets the forecast **as it was actually issued** 1-3 days ahead. | The dam overtops | **Reproduced:** overtops at 03:35 on 14 June (the real dam: about 20:00 on 13 June); 137,389 m³ | **Not reproduced** at the chosen catchment: peak 8.32 m, 0.7 m below the crest (still 95 h above the 8 m level limit, against 105 h); no release. The gain is continuous level control: with no forecast at all, peak 8.35 m and no release. At an 18 % larger catchment both overtop and the agent releases half as much. Weakness: it lowers the pond faster than the closure slope limit for 56 h (up to 0.22 m/day against 0.15) |
+| **Chinchorro, Chile (2024), closure:** a frontal storm, 87 mm on 13 June, while the pond is being dewatered (no plant; decant, permit-limited treatment and the contingency pond are the only outlets). The agent gets the forecast **as it was actually issued** 1-3 days ahead. | The dam overtops | **Reproduced:** overtops at 03:35 on 14 June (the real dam: about 20:00 on 13 June); 137,389 m³ | **Not reproduced** at the chosen catchment: peak 8.36 m, 0.64 m below the crest (still 96 h above the 8 m level limit, against 105 h); no release. The gain is continuous level control: with no forecast at all, peak 8.47 m and no release. At an 18 % larger catchment today's routine releases 576,147 m³ and the agent still releases nothing (peak 8.96 m); at 41 % larger both overtop and the agent releases half as much. Weakness: it lowers the pond faster than the closure slope limit for 56 h (up to 0.30 m/day against 0.15) |
 
 **Projected environmental damages prevented** (`tsf/damages.py`). There are two layers, and neither is a
 prediction:
@@ -146,7 +146,7 @@ All graphs are already in `results/`; you don't need to run anything to see them
 
 | Graph | What it shows |
 |---|---|
-| `results/storm_capacity.png` | **Headline.** The real 2015 storm scaled up until each strategy breaks the limit. Fixed rules survive 173 mm, EAE alone 178 mm, **EAE + optimizer 220 mm**. Only ours survives the 200 mm design storm. |
+| `results/storm_capacity.png` | **Headline.** The real 2015 storm scaled up until each strategy breaks the limit. Fixed rules survive 173 mm, EAE alone 177 mm, **EAE + optimizer 220 mm**. Only ours survives the 200 mm design storm. |
 | `results/strengths_A1_atacama_2015.png` | The **real** March 2015 storm (105 mm): peak level, dam-wall pressure, early warning, water bought |
 | `results/strengths_A2_atacama_2015_design.png` | The same storm's real shape, scaled to the 200 mm design storm |
 | `results/strengths_S2_extreme_storm.png` | The synthetic 200 mm design storm |
@@ -169,25 +169,25 @@ None of the strategies crosses the limit in this storm, but ours keeps far more 
 
 | | Fixed rules | EAE alone | **EAE + optimizer** |
 |---|---|---|---|
-| Hours above the 8.0 m limit | 74.7 h | 64.1 h | **0 h** |
-| Hours dam-wall pressure above red | 126.5 h | 124.8 h | **0 h** |
+| Hours above the 8.0 m limit | 74.7 h | 65.8 h | **0 h** |
+| Hours dam-wall pressure above red | 126.5 h | 125.0 h | **0 h** |
 | First dam-inspection request | none | 9 h after | **54 h before** |
 
 ### Faults and people (S2 storm plus one problem; hours above the limit)
 
 | Scenario | Fixed rules | EAE alone | EAE + optimizer |
 |---|---|---|---|
-| Level sensor freezes (S5) | 180 h | 57 h | **0 h**: frozen value detected in 2 h, the other sensor used |
-| Both level signals lost (S6) | 59 h | 57 h | **0 h**: SAFE mode estimates the level from a water balance |
+| Level sensor freezes (S5) | 180 h | 59 h | **0 h**: frozen value detected in 2 h, the other sensor used |
+| Both level signals lost (S6) | 59 h | 58 h | **0 h**: SAFE mode estimates the level from a water balance |
 | Two of three pumps trip (S12) | 180 h | 180 h | **0 h** |
-| Discharge valve shut (S13) | 63 h | 63 h | **0 h**: overpressure trip; the make-up valve keeps the plant supplied |
-| Earthquake 0.15 g (S14) | 59 h | 57 h | **0 h**: Red inspection demanded at once, done within 0.5 h |
-| Optimizer crashes (S8) | 59 h | 57 h | 15 h: falls back to EAE level control within 1.1 h |
-| Optimizer keeps running but outputs 0 (S15) | 59 h | 57 h | 16 h: `REC_LOW` alarm at once; falls back to EAE level control after 1 h |
-| Operator answers 24 h late (S9) | 81 h | 57 h | **0 h**; 95 h of overdue inspections flagged |
-| Operator rejects the drawdown (S10) | 59 h | 57 h | 48 h: the human decision is respected |
-| Forecast misses the storm (S3) | 59 h | 57 h | 57 h: no forecast, no benefit (but no harm) |
-| Forecast 24 h late (S4) | 59 h | 57 h | 8 h |
+| Discharge valve shut (S13) | 63 h | 66 h | **0 h**: overpressure trip; the make-up valve keeps the plant supplied |
+| Earthquake 0.15 g (S14) | 59 h | 58 h | **0 h**: Red inspection demanded at once, done within 0.5 h |
+| Optimizer crashes (S8) | 59 h | 59 h | 17 h: falls back to EAE level control within 1.1 h |
+| Optimizer keeps running but outputs 0 (S15) | 59 h | 59 h | 18 h: `REC_LOW` alarm at once; falls back to EAE level control after 1 h |
+| Operator answers 24 h late (S9) | 81 h | 59 h | **0 h**; 95 h of overdue inspections flagged |
+| Operator rejects the drawdown (S10) | 59 h | 59 h | 179 h: the human decision is respected, and with no very-high-level trip nothing pumps harder once the level passes 7.7 m |
+| Forecast misses the storm (S3) | 59 h | 59 h | 57 h: no forecast, no benefit (but no harm) |
+| Forecast 24 h late (S4) | 59 h | 59 h | 8 h |
 
 ### What it costs, and what it doesn't claim
 
@@ -315,7 +315,7 @@ is finished. Build the EAE side with `eae/BUILD_GUIDE.md`.
 | PiezoCheck | Pore-pressure ratio, with amber and red triggers. Red raises at once and clears only after an hour of valid readings below its deadband, so sensor noise cannot make it flicker |
 | InflowEstimator | Net inflow from a 12 h least-squares mass balance |
 | Watchdog, ModeSelect | Optimizer stale for 2 h: fall back to level control |
-| HighLevelInterlock | Above 7.7 m, full pumping; resets at 7.6 m |
+| HighLevelAlarm | Alarm LEVEL_HH above 7.7 m, off below 7.6 m. Warns only: no trip, the pumps are not forced to full speed |
 | ApprovalGate | Moves more than 0.15 m³/s above demand wait for the operator to approve or reject |
 | ContingencyPondGuard, DrawdownGuard, PorePressureGuard | Contingency pond full; maximum drawdown rate (enforced as a flow ceiling); at red, the pond may not rise |
 | RampLimiter, PumpInterlocks | Smooth setpoints; dry-run stop |

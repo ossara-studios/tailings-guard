@@ -143,7 +143,7 @@
       <VarDeclaration Name="L2_FAULT" Type="BOOL" Comment="LevelSelect.L2_FAULT" />
       <VarDeclaration Name="PP_LOST" Type="BOOL" Comment="PiezoCheck.PP_LOST" />
       <VarDeclaration Name="AMBER" Type="BOOL" Comment="PiezoCheck.AMBER" />
-      <VarDeclaration Name="HH" Type="BOOL" Comment="HighLevelInterlock.HH" />
+      <VarDeclaration Name="HH" Type="BOOL" Comment="HighLevelAlarm.HH" />
       <VarDeclaration Name="RATE" Type="LREAL" Comment="m/day, from InflowEstimator" />
       <VarDeclaration Name="RATE_VALID" Type="BOOL" Comment="InflowEstimator.VALID" />
       <VarDeclaration Name="RAIN" Type="LREAL" Comment="mm/h, rain gauge (data list)" />

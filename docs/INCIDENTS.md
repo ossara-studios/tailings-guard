@@ -127,26 +127,26 @@ Sources: [1](https://en.wikipedia.org/wiki/2025_Sino-Metals_Leach_Zambia_dam_dis
 | Measure | Manual routine (today) | Agent (EAE) | Agent, no forecast |
 |---|---|---|---|
 | Condition before the real failure: the dam overtops | **reproduced** | not reproduced | not reproduced |
-| Peak pond level (crest 9.0 m) | 9.00 m | 8.32 m | 8.35 m |
+| Peak pond level (crest 9.0 m) | 9.00 m | 8.36 m | 8.47 m |
 | Overtopping (m3) | 137,389 | 0 | 0 |
 | First overtopping | 14 Jun 2024 03:35 | - | - |
-| Hours above the 8 m level limit | 105 | 95 | 98 |
-| Pumping energy (MWh) | 0 | 104 | 110 |
-| People's hours per week | 20.9 | 27.5 | 25.9 |
+| Hours above the 8 m level limit | 105 | 96 | 99 |
+| Pumping energy (MWh) | 0 | 80 | 82 |
+| People's hours per week | 20.9 | 27.5 | 26.8 |
 | Untreated water released (m3) | 137,389 | 0 | 0 |
 | Clean-up cost of that release, low to high | US$275 k to US$14.3 M | none | none |
 
-**Reading it.** In closure the only outlets are the decant, the permit-limited treatment plant and the contingency pond. Today's closure routine sets the dewatering flow once a day and lets the decant run; the agent keeps the level on the closure curve and uses the pumps and the contingency pond as the storm comes. The gain is EAE's continuous level control: the agent with **no** forecast also avoids overtopping (peak 8.35 m), and the issued forecast adds only 0.03 m. "No release" holds up to 34 km²; at 40 km² both overtop and the agent releases half as much; at 48 km² pumps cannot keep up (table below), which is why the design basis still matters. **One weakness shows here:** after the smaller rains the agent lowers the pond faster than the closure slope limit (0.15 m/day) for 56 h in total, at up to 0.22 m/day, because the drawdown guard works from an inflow estimate that lags as runoff falls away. The same happens for a few hours in the closure season runs (R_CL, CL2). To be tightened before a site trial.
+**Reading it.** In closure the only outlets are the decant, the permit-limited treatment plant and the contingency pond. Today's closure routine sets the dewatering flow once a day and lets the decant run; the agent keeps the level on the closure curve and uses the pumps and the contingency pond as the storm comes. The gain is EAE's continuous level control: the agent with **no** forecast also avoids overtopping (peak 8.47 m), and the issued forecast takes 0.11 m off the peak. "No release" holds up to 40 km², where today's routine releases 576,147 m³ and the agent peaks 4 cm below the crest; at 48 km² pumps cannot keep up and the agent releases half as much as the routine (table below), which is why the design basis still matters. **One weakness shows here:** after the smaller rains the agent lowers the pond faster than the closure slope limit (0.15 m/day) for 56 h in total, at up to 0.30 m/day, because the drawdown guard works from an inflow estimate that lags as runoff falls away. The same happens for a few hours in the closure season runs (R_CL, CL2). To be tightened before a site trial.
 
 **How sensitive is this?** The catchment was chosen to reproduce what happened. The same runs at other values:
 
 | Catchment | Today: peak, released | Agent: peak, released | Agent, no forecast: peak, released |
 |---|---|---|---|
-| 28 km² | 8.59 m, 29 m³ | 7.88 m, 0 m³ | 8.00 m, 0 m³ |
-| 31 km² | 8.89 m, 434 m³ | 8.04 m, 0 m³ | 8.17 m, 0 m³ |
-| 34 km² (chosen) | 9.00 m, 137,389 m³ | 8.32 m, 0 m³ | 8.35 m, 0 m³ |
-| 40 km² | 9.00 m, 576,147 m³ | 8.80 m, 288,074 m³ | 8.80 m, 288,131 m³ |
-| 48 km² | 9.00 m, 1,162,531 m³ | 9.00 m, 848,584 m³ | 9.00 m, 848,584 m³ |
+| 28 km² | 8.59 m, 29 m³ | 7.93 m, 0 m³ | 8.10 m, 0 m³ |
+| 31 km² | 8.89 m, 434 m³ | 8.14 m, 0 m³ | 8.28 m, 0 m³ |
+| 34 km² (chosen) | 9.00 m, 137,389 m³ | 8.36 m, 0 m³ | 8.47 m, 0 m³ |
+| 40 km² | 9.00 m, 576,147 m³ | 8.96 m, 0 m³ | 8.96 m, 0 m³ |
+| 48 km² | 9.00 m, 1,162,531 m³ | 9.00 m, 577,083 m³ | 9.00 m, 577,083 m³ |
 
 ![C1_chinchorro_2024](../results/incidents/C1_chinchorro_2024.png)
 

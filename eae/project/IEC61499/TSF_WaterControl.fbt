@@ -7,7 +7,6 @@
   <InterfaceList>
     <EventInputs>
       <Event Name="INIT">
-        <With Var="CREST" />
         <With Var="CATCH" />
       </Event>
       <Event Name="REQ">
@@ -35,7 +34,6 @@
         <With Var="APPROVE" />
         <With Var="REJECT" />
         <With Var="PLANT_ON" />
-        <With Var="CREST" />
         <With Var="CATCH" />
       </Event>
     </EventInputs>
@@ -116,7 +114,6 @@
       <VarDeclaration Name="APPROVE" Type="BOOL" />
       <VarDeclaration Name="REJECT" Type="BOOL" />
       <VarDeclaration Name="PLANT_ON" Type="BOOL" />
-      <VarDeclaration Name="CREST" Type="LREAL" InitialValue="10.0" />
       <VarDeclaration Name="CATCH" Type="LREAL" InitialValue="12000000.0" />
     </InputVars>
     <OutputVars>
@@ -165,7 +162,7 @@
     </FB>
     <FB ID="9" Name="MODE" Type="ModeSelect" x="4600" y="3000" Namespace="Main">
     </FB>
-    <FB ID="10" Name="HHI" Type="HighLevelInterlock" x="6100" y="3000" Namespace="Main">
+    <FB ID="10" Name="HHI" Type="HighLevelAlarm" x="6100" y="3000" Namespace="Main">
     </FB>
     <FB ID="11" Name="GBASE" Type="GateBase" x="7600" y="3000" Namespace="Main">
     </FB>
@@ -209,8 +206,7 @@
     <Input Name="APPROVE" x="200" y="1580" Type="Data" />
     <Input Name="REJECT" x="200" y="1640" Type="Data" />
     <Input Name="PLANT_ON" x="200" y="1700" Type="Data" />
-    <Input Name="CREST" x="200" y="1760" Type="Data" />
-    <Input Name="CATCH" x="200" y="1820" Type="Data" />
+    <Input Name="CATCH" x="200" y="1760" Type="Data" />
     <Output Name="INITO" x="11000" y="200" Type="Event" />
     <Output Name="CNF" x="11000" y="260" Type="Event" />
     <Output Name="Q_SP" x="11000" y="320" Type="Data" />
@@ -302,24 +298,18 @@
       <Connection Source="$CAP" Destination="$9.CAP" />
       <Connection Source="$T" Destination="$9.T" />
       <Connection Source="$4.H" Destination="$10.H" />
-      <Connection Source="$CAP" Destination="$10.CAP" />
-      <Connection Source="$9.Q_REQ" Destination="$10.Q_IN" />
       <Connection Source="$DEMAND" Destination="$11.DEMAND" />
       <Connection Source="$5.Q" Destination="$11.LQ" />
       <Connection Source="$PLANT_ON" Destination="$11.PLANT_ON" />
       <Connection Source="$9.MODE" Destination="$12.MODE" />
-      <Connection Source="$10.HH" Destination="$12.HH" />
-      <Connection Source="$10.Q_OUT" Destination="$12.Q_IN" />
+      <Connection Source="$9.Q_REQ" Destination="$12.Q_IN" />
       <Connection Source="$11.Q" Destination="$12.DEMAND" />
       <Connection Source="$T" Destination="$12.T" />
       <Connection Source="$APPROVE" Destination="$12.APPROVE" />
       <Connection Source="$REJECT" Destination="$12.REJECT" />
       <Connection Source="$12.Q_OUT" Destination="$13.Q_IN" />
       <Connection Source="$CP_FRAC" Destination="$13.CP_FRAC" />
-      <Connection Source="$10.HH" Destination="$13.HH" />
       <Connection Source="$DEMAND" Destination="$13.DEMAND" />
-      <Connection Source="$4.H" Destination="$13.H" />
-      <Connection Source="$CREST" Destination="$13.CREST" />
       <Connection Source="$13.Q_OUT" Destination="$14.Q_IN" />
       <Connection Source="$7.RATE" Destination="$14.RATE" />
       <Connection Source="$7.QIN" Destination="$14.QIN" />
@@ -335,8 +325,6 @@
       <Connection Source="$CAP" Destination="$15.CAP" />
       <Connection Source="$15.Q_OUT" Destination="$16.Q_IN" />
       <Connection Source="$17.Q_OUT" Destination="$16.Q_LAST" />
-      <Connection Source="$10.HH" Destination="$16.HH" />
-      <Connection Source="$CAP" Destination="$16.CAP" />
       <Connection Source="$16.Q_OUT" Destination="$17.Q_IN" />
       <Connection Source="$3.LEVEL_OK" Destination="$17.LEVEL_OK" />
       <Connection Source="$4.H" Destination="$17.H" />
@@ -359,7 +347,6 @@
       <Connection Source="$8.REC_BAD" Destination="$18.A15" />
       <Connection Source="$9.REC_LOW" Destination="$18.A16" />
       <Connection Source="$9.MODE" Destination="$18.MODE" />
-      <Connection Source="$10.HH" Destination="$18.HH" />
       <Connection Source="$17.Q_OUT" Destination="$Q_SP" />
       <Connection Source="$18.DISPLAY_MODE" Destination="$DISPLAY_MODE" />
       <Connection Source="$18.ALARM_WORD" Destination="$ALARMS" />

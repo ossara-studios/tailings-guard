@@ -11,7 +11,7 @@ the control blocks read their feedback on the next scan. On a real site the equi
 from .params import P
 
 B, L, I, D, W = "BOOL", "LREAL", "INT", "DINT", "DWORD"
-SITE_PARAMS = [("CREST", L, "10.0"), ("CATCH", L, "12000000.0")]      # the two a replay changes (BUILD_GUIDE Step 6)
+SITE_PARAMS = [("CATCH", L, "12000000.0")]      # the one a replay changes (BUILD_GUIDE Step 6)
 
 WATER = dict(
     name="TSF_WaterControl",
@@ -23,7 +23,7 @@ WATER = dict(
     instances=[("V1", "LevelSensorCheck"), ("V2", "LevelSensorCheck"), ("LSEL", "LevelSelect"),
                ("SAFE", "SafeModeEstimator"), ("LC", "LevelControl"), ("PIEZO", "PiezoCheck"),
                ("INFLOW", "InflowEstimator"), ("WD", "Watchdog"), ("MODE", "ModeSelect"),
-               ("HHI", "HighLevelInterlock"), ("GBASE", "GateBase"), ("GATE", "ApprovalGate"),
+               ("HHI", "HighLevelAlarm"), ("GBASE", "GateBase"), ("GATE", "ApprovalGate"),
                ("CPG", "ContingencyPondGuard"), ("DDG", "DrawdownGuard"), ("PPG", "PorePressureGuard"),
                ("RAMP", "RampLimiter"), ("PIL", "PumpInterlocks"), ("PACK", "AlarmPack")],
     chain=["V1.REQ", "V2.REQ", "LSEL.REQ", "SAFE.REQ", "LC.REQ", "PIEZO.REQ", "INFLOW.REQ", "WD.REQ", "MODE.REQ",
@@ -39,21 +39,21 @@ WATER = dict(
         "WD": dict(T="T", REC_T="REC_T", REC_VALID="REC_VALID", REC_Q="REC_Q"),
         "MODE": dict(LEVEL_OK="LSEL.LEVEL_OK", FRESH="WD.FRESH", REC_Q="REC_Q", REC_INFEASIBLE="REC_INFEASIBLE",
                      Q_LEVEL="LC.Q", DEMAND="DEMAND", CAP="CAP", T="T"),
-        "HHI": dict(H="SAFE.H", CAP="CAP", Q_IN="MODE.Q_REQ"),
+        "HHI": dict(H="SAFE.H"),
         "GBASE": dict(DEMAND="DEMAND", LQ="LC.Q", PLANT_ON="PLANT_ON"),
-        "GATE": dict(MODE="MODE.MODE", HH="HHI.HH", Q_IN="HHI.Q_OUT", DEMAND="GBASE.Q", T="T", APPROVE="APPROVE",
+        "GATE": dict(MODE="MODE.MODE", Q_IN="MODE.Q_REQ", DEMAND="GBASE.Q", T="T", APPROVE="APPROVE",
                      REJECT="REJECT"),
-        "CPG": dict(Q_IN="GATE.Q_OUT", CP_FRAC="CP_FRAC", HH="HHI.HH", DEMAND="DEMAND", H="SAFE.H", CREST="CREST"),
+        "CPG": dict(Q_IN="GATE.Q_OUT", CP_FRAC="CP_FRAC", DEMAND="DEMAND"),
         "DDG": dict(Q_IN="CPG.Q_OUT", RATE="INFLOW.RATE", QIN="INFLOW.QIN", VALID="INFLOW.VALID",
                     AMBER="PIEZO.AMBER", HH="HHI.HH", H="SAFE.H", DD_MAX="DD_MAX"),
         "PPG": dict(Q_IN="DDG.Q_OUT", RED="PIEZO.RED", QIN="INFLOW.QIN", VALID="INFLOW.VALID", CAP="CAP"),
-        "RAMP": dict(Q_IN="PPG.Q_OUT", Q_LAST="PIL.Q_OUT", HH="HHI.HH", CAP="CAP"),
+        "RAMP": dict(Q_IN="PPG.Q_OUT", Q_LAST="PIL.Q_OUT"),
         "PIL": dict(Q_IN="RAMP.Q_OUT", LEVEL_OK="LSEL.LEVEL_OK", H="SAFE.H", CAP="CAP"),
         "PACK": dict(A0="LSEL.DISAGREE", A1="LSEL.L1_FAULT", A2="LSEL.L2_FAULT", A3="SAFE.LEVEL_LOST",
                      A4="PIEZO.PP_LOST", A5="MODE.FORECAST_CAPACITY", A6="MODE.OPTIMIZER_STALE", A7="HHI.HH",
                      A8="GATE.A_PENDING", A9="GATE.A_REJECTED", A10="CPG.CP_FULL", A11="DDG.LIMITING",
                      A12="PIEZO.AMBER", A13="PIEZO.RED", A14="PIL.DRY_RUN", A15="WD.REC_BAD", A16="MODE.REC_LOW",
-                     MODE="MODE.MODE", HH="HHI.HH"),
+                     MODE="MODE.MODE"),
     },
     outputs=dict(
         Q_SP="PIL.Q_OUT", DISPLAY_MODE="PACK.DISPLAY_MODE", ALARMS="PACK.ALARM_WORD", H="SAFE.H", RU="PIEZO.RU",
@@ -115,7 +115,7 @@ SITE = dict(
                     RAIN="Data_Rain", CAP="ALLOC.CAP", DEMAND="Data_Demand", CP_FRAC="Out_CPFrac", REC_T="Rec_T",
                     REC_VALID="=TRUE", REC_Q="Rec_Q", REC_INFEASIBLE="Rec_Infeasible", APPROVE="Hmi_APPROVE",
                     REJECT="Hmi_REJECT", H_SP="LCM.H_SP", DD_MAX="LCM.DD_MAX", PLANT_ON="LCM.PLANT_ON",
-                    Q_FF="LCM.Q_FF", CREST="CREST", CATCH="CATCH"),
+                    Q_FF="LCM.Q_FF", CATCH="CATCH"),
         "DECANT": dict(Q_SP="ALLOC.Q_DEC_SP", DEC_FLOW="Out_DecFlow", H="TSF.H", RESET="RESETS.DECANT"),
         "MAKEUP": dict(TANK="Out_TankFrac"),
         "DEPOSIT": dict(T="Out_SimTime", ENABLE="LCM.DEPOSITION_ON", BEACH_SURVEY="Out_BeachSurvey", H="TSF.H",

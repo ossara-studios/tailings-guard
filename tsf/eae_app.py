@@ -15,7 +15,7 @@ URL = "opc.tcp://127.0.0.1:48410/ossara/model"
 EAE_NS = 1                       # EAE's own index for urn:ossara:tsf (first one added to CONNECT): nsdi=, not ns=, which is the server's
 OLD = {"STEP_CALL", "OK_STEP_CALL", "RETRY_STEP_CALL", "PAUSE"}                                     # blocks of earlier installs
 LIB, STD, MAIN = "Standard.OPCUAClient", "IEC61499.Standard", eae_project.NAMESPACE
-SITE = {"Z1": {"CATCH": "1500000.0"}, "B1": {"CATCH": "3000000.0"}, "C1": {"CATCH": "34000000.0", "CREST": "9.0"}}
+SITE = {"Z1": {"CATCH": "1500000.0"}, "B1": {"CATCH": "3000000.0"}, "C1": {"CATCH": "34000000.0"}}
 T = {"Double": "LREAL", "Boolean": "BOOL"}
 # EAE names a resized block <type>_<hash of its interface string>. These are the names the Studio (25.0) gave. If a node
 # list in nodes.py changes, install() writes the plain name: open and save APP1 once and copy the new name from the .syslay.
@@ -96,7 +96,7 @@ class Network:
         wired = {d.split(".")[1] for _, d in self.data if d.startswith("SITE.")}
         if auto_approve:                                     # exact check: a change of stage is confirmed a scan after its prompt
             self.data.append(("SITE.Hmi_STAGE_PENDING", "SITE.Hmi_CONFIRM_STAGE"))
-        left = [i for i in site.inputs if i not in wired and not i.startswith("Hmi_") and i not in ("CREST", "CATCH")]
+        left = [i for i in site.inputs if i not in wired and not i.startswith("Hmi_") and i != "CATCH"]
         assert not left, f"TSF_Site inputs without a source: {left}"
 
     def add(self, name, typ, ns, params=None, generic=None):

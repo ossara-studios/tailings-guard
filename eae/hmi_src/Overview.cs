@@ -5,14 +5,14 @@ void Show(UPDEventArgs e)
 	clock.Text = TsfUi.Clock(N(e.SimTime));
 	stage.Text = "Stage: " + TsfUi.Pick(TsfUi.Stage, N(e.Phase));
 	TsfUi.Chip(overall, TsfUi.Status(status, 6));
-	TsfUi.Chip(modeWord, mode == 4 ? 3 : mode == 3 ? 2 : mode == 2 ? 1 : 0, TsfUi.Pick(TsfUi.Mode, mode));
+	TsfUi.Chip(modeWord, mode == 3 ? 2 : mode == 2 ? 1 : 0, TsfUi.Pick(TsfUi.Mode, mode));
 
 	levelValue.Text = TsfUi.Num(level, "0.00");
 	double top = TsfUi.Bad(level) ? 0 : Math.Max(0.0, Math.Min(@CREST@, level)) * @PXM@;
 	levelFill.Bounds = new NxtControl.Drawing.RectF(@BARX@F, (float)(@BARB@ - top), @BARW@F, (float)Math.Max(top, 0.1));
 	levelFill.Brush = new NxtControl.Drawing.Brush(hh ? TsfUi.Red : TsfUi.Water);
 	if (B(e.LevelLost)) TsfUi.Chip(levelState, 3, "■ LEVEL SIGNAL LOST");
-	else if (hh) TsfUi.Chip(levelState, 3, "■ VERY HIGH: TRIP");
+	else if (hh) TsfUi.Chip(levelState, 3, "■ VERY HIGH LEVEL");
 	else if (TsfUi.Bit(N(e.Alarms2), @BIT_MOL@)) TsfUi.Chip(levelState, 1, "▲ ABOVE MAX OPERATING");
 	else TsfUi.Chip(levelState, 0);
 	levelMol.Text = TsfUi.Num(N(e.Mol), "0.00");

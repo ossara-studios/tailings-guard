@@ -59,7 +59,7 @@ NUMBERS = [n for n, t, _ in INPUTS if t == L]
 FLAGS = {n: (f"Flags{i // 13 + 1}", i % 13) for i, n in enumerate(n for n, t in SHOWN if t == B)}
 WORDS_OUT = sorted({w for w, _ in FLAGS.values()})
 
-MODES = ["LEVEL CONTROL", "PREDICTIVE", "FALLBACK", "SAFE", "VERY HIGH LEVEL"]
+MODES = ["LEVEL CONTROL", "PREDICTIVE", "FALLBACK", "SAFE"]
 # plain words for every alarm bit: (severity 1 watch / 2 act / 3 urgent, text)
 WORDS = dict(
     LEVEL_DISAGREE=(1, "Level transmitters disagree"), L1_FAULT=(1, "Level transmitter 1 failed"),
@@ -255,7 +255,7 @@ def overview():
     for v in (p.h_max, p.h_hh):
         s.limit(BARX - 2, y(v), BARX + BARW + 14, y(v))
     s.text(BARX + BARW + 18, y(p.h_max) - 18, 220, 18, f"{p.h_max:.1f} m  highest safe level", 9)
-    s.text(BARX + BARW + 18, y(p.h_hh) - 2, 220, 18, f"{p.h_hh:.1f} m  trip: very high level", 9)
+    s.text(BARX + BARW + 18, y(p.h_hh) - 2, 220, 18, f"{p.h_hh:.1f} m  alarm: very high level", 9)
     s.text(BARX + BARW + 18, y(p.crest) - 9, 220, 18, f"{p.crest:.0f} m  top of the dam", 9, color=DIM)
     s.text(170, 262, 180, 20, "Level now (m)", 9, color=DIM)
     s.text(170, 282, 200, 50, "---", 28, bold=True, name="levelValue")

@@ -9,7 +9,7 @@ the same 6.0 m operating level. All numbers come from the simulator and the assu
 The real March 2015 Atacama storm (A1, 105 mm in 48 h at Tierra Amarilla) scaled up, keeping its real timing and shape, until the pond first crosses the 8.0 m limit (`results/storm_capacity.png`):
 
 - **Manual routine (today)**: 173 mm
-- **Reactive level control (EAE)**: 178 mm
+- **Reactive level control (EAE)**: 177 mm
 - **Predictive (EAE + optimizer)**: 220 mm
 
 Only the predictive strategy survives the 200 mm design storm.
@@ -17,7 +17,7 @@ Only the predictive strategy survives the 200 mm design storm.
 ## S2: 200 mm synthetic design storm
 
 - **Manual routine (today)**: peak 8.3 m, 58.8 h above the limit, 170.7 h / 132.5 h with pore pressure above amber / red, no inspection alerts (no monitoring logic), 525 m³ make-up water, 534.3 MWh pump energy.
-- **Reactive level control (EAE)**: peak 8.29 m, 57.2 h above the limit, 170.7 h / 141.2 h with pore pressure above amber / red, first inspection request on day 6.25, 3,333 m³ make-up water, 508.9 MWh pump energy.
+- **Reactive level control (EAE)**: peak 8.29 m, 58.6 h above the limit, 170.8 h / 146.6 h with pore pressure above amber / red, first inspection request on day 6.25, 3,333 m³ make-up water, 501.8 MWh pump energy.
 - **Predictive (EAE + optimizer)**: peak 7.88 m, 0.0 h above the limit, 163.0 h / 0.0 h with pore pressure above amber / red, first inspection request on day 3.92, 0 m³ make-up water, 558.1 MWh pump energy.
 
 ## A1: the real March 2015 Atacama storm (105 mm)
@@ -29,7 +29,7 @@ Only the predictive strategy survives the 200 mm design storm.
 ## A2: the 2015 storm's shape, scaled to the 200 mm design storm
 
 - **Manual routine (today)**: peak 8.29 m, 74.7 h above the limit, 149.9 h / 126.5 h with pore pressure above amber / red, no inspection alerts (no monitoring logic), 525 m³ make-up water, 505.0 MWh pump energy.
-- **Reactive level control (EAE)**: peak 8.24 m, 64.1 h above the limit, 149.5 h / 124.8 h with pore pressure above amber / red, first inspection request on day 6.55, 2,995 m³ make-up water, 507.7 MWh pump energy.
+- **Reactive level control (EAE)**: peak 8.24 m, 65.8 h above the limit, 149.5 h / 125.0 h with pore pressure above amber / red, first inspection request on day 6.55, 2,995 m³ make-up water, 498.4 MWh pump energy.
 - **Predictive (EAE + optimizer)**: peak 7.77 m, 0.0 h above the limit, 139.5 h / 0.0 h with pore pressure above amber / red, first inspection request on day 3.92, 0 m³ make-up water, 569.1 MWh pump energy.
 
 ## Scenarios
@@ -60,52 +60,52 @@ Only the predictive strategy survives the 200 mm design storm.
 | S1_design_storm | reactive | 7.4 | 0.0 | 72.5 | 157.5 | 0.0 | 6.32 | 13 | 0.0 | 0.0 | 3347 | 437.9 | 0 | 0 |
 | S1_design_storm | predictive | 6.97 | 0.0 | 79.2 | 0.0 | 0.0 | 3.92 | 12 | 0.0 | 0.0 | 0 | 570.2 | 1 | 0 |
 | S2_extreme_storm | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S2_extreme_storm | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S2_extreme_storm | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
 | S2_extreme_storm | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 0.0 | 3.92 | 20 | 0.0 | 0.0 | 0 | 558.1 | 1 | 0 |
 | S3_missed_forecast | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S3_missed_forecast | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S3_missed_forecast | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
 | S3_missed_forecast | predictive | 8.29 | 57.4 | 54.8 | 170.7 | 141.6 | 6.25 | 21 | 0.0 | 0.0 | 0 | 508.6 | 1 | 0 |
 | S4_late_forecast | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S4_late_forecast | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S4_late_forecast | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
 | S4_late_forecast | predictive | 8.03 | 7.8 | 59.6 | 166.8 | 74.5 | 4.35 | 25 | 0.0 | 0.0 | 0 | 541.3 | 1 | 0 |
 | S5_level_sensor_frozen | fixed_rules | 8.34 | 179.8 | 58.5 | 170.8 | 149.4 | None | None | None | 0.0 | 525 | 334.0 | 0 | 0 |
-| S5_level_sensor_frozen | reactive | 8.29 | 57.1 | 54.8 | 170.7 | 140.5 | 6.08 | 25 | 0.0 | 0.0 | 3323 | 509.8 | 0 | 0 |
+| S5_level_sensor_frozen | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.08 | 25 | 0.0 | 0.0 | 3323 | 501.7 | 0 | 0 |
 | S5_level_sensor_frozen | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 0.0 | 3.92 | 22 | 0.0 | 0.0 | 0 | 557.4 | 1 | 0 |
 | S6_level_signal_lost | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S6_level_signal_lost | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 137.0 | 6.25 | 31 | 0.0 | 1.7 | 3333 | 513.8 | 0 | 0 |
-| S6_level_signal_lost | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 0.0 | 3.92 | 29 | 0.0 | 1.6 | 0 | 561.1 | 1 | 0 |
+| S6_level_signal_lost | reactive | 8.29 | 58.4 | 54.7 | 170.8 | 146.6 | 6.25 | 31 | 0.0 | 1.6 | 3333 | 505.3 | 0 | 0 |
+| S6_level_signal_lost | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 0.0 | 3.92 | 29 | 0.0 | 1.8 | 0 | 555.9 | 1 | 0 |
 | S7_pump_trip | fixed_rules | 8.3 | 58.8 | 59.3 | 170.7 | 132.6 | None | None | None | 45.4 | 525 | 534.3 | 0 | 0 |
-| S7_pump_trip | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S7_pump_trip | reactive | 8.29 | 58.7 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
 | S7_pump_trip | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 0.0 | 3.92 | 20 | 0.0 | 0.0 | 0 | 558.0 | 1 | 0 |
 | S8_optimizer_outage | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S8_optimizer_outage | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
-| S8_optimizer_outage | predictive | 8.07 | 15.2 | 57.6 | 166.0 | 83.4 | 3.92 | 22 | 0.0 | 0.0 | 0 | 536.7 | 1 | 0 |
+| S8_optimizer_outage | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
+| S8_optimizer_outage | predictive | 8.07 | 16.5 | 57.6 | 166.1 | 95.1 | 3.92 | 22 | 0.0 | 0.0 | 0 | 528.8 | 1 | 0 |
 | S9_operator_slow | fixed_rules | 8.34 | 81.1 | 58.5 | 170.8 | 149.2 | None | None | None | 23.2 | 525 | 508.5 | 0 | 0 |
-| S9_operator_slow | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 7 | 102.9 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S9_operator_slow | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 7 | 102.9 | 0.0 | 3333 | 501.8 | 0 | 0 |
 | S9_operator_slow | predictive | 8.0 | 0.0 | 59.9 | 165.8 | 61.1 | 3.92 | 9 | 106.4 | 0.0 | 0 | 545.8 | 1 | 0 |
 | S10_operator_rejects | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S10_operator_rejects | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
-| S10_operator_rejects | predictive | 8.24 | 47.7 | 55.8 | 169.8 | 143.9 | 3.92 | 23 | 0.0 | 0.0 | 0 | 484.8 | 22 | 0 |
+| S10_operator_rejects | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
+| S10_operator_rejects | predictive | 8.28 | 179.2 | 55.1 | 169.9 | 146.9 | 3.92 | 25 | 0.0 | 0.0 | 0 | 374.7 | 39 | 0 |
 | S11_dry_baseline | fixed_rules | 6.0 | 0.0 | 100.0 | 0.0 | 0.0 | None | None | None | 0.0 | 525 | 334.0 | 0 | 0 |
 | S11_dry_baseline | reactive | 6.0 | 0.0 | 100.0 | 0.0 | 0.0 | None | 2 | 0.0 | 0.0 | 20772 | 327.4 | 0 | 0 |
 | S11_dry_baseline | predictive | 6.0 | 0.0 | 100.0 | 0.0 | 0.0 | None | 2 | 0.0 | 0.0 | 0 | 334.0 | 0 | 0 |
 | S12_two_pumps_trip | fixed_rules | 8.34 | 179.8 | 58.5 | 170.8 | 149.3 | None | None | None | 0.0 | 525 | 343.5 | 0 | 0 |
 | S12_two_pumps_trip | reactive | 8.34 | 179.8 | 53.7 | 170.9 | 149.5 | 6.25 | 26 | 0.0 | 0.0 | 3333 | 342.7 | 0 | 0 |
-| S12_two_pumps_trip | predictive | 7.95 | 0.0 | 59.5 | 163.8 | 130.4 | 3.92 | 17 | 0.0 | 0.0 | 0 | 421.9 | 1 | 0 |
+| S12_two_pumps_trip | predictive | 7.95 | 0.0 | 59.5 | 163.8 | 130.4 | 3.92 | 17 | 0.0 | 0.0 | 0 | 421.9 | 3 | 0 |
 | S13_valve_closed | fixed_rules | 8.32 | 63.1 | 58.9 | 170.8 | 137.3 | None | None | None | 41.3 | 12344 | 529.6 | 0 | 6 |
-| S13_valve_closed | reactive | 8.32 | 62.9 | 54.2 | 170.8 | 146.2 | 6.25 | 22 | 0.0 | 0.0 | 11582 | 506.5 | 0 | 5 |
-| S13_valve_closed | predictive | 7.93 | 0.0 | 59.9 | 163.5 | 21.8 | 3.92 | 20 | 0.0 | 0.0 | 253 | 551.7 | 1 | 4 |
+| S13_valve_closed | reactive | 8.33 | 65.8 | 54.0 | 170.9 | 147.7 | 6.25 | 22 | 0.0 | 0.0 | 13963 | 497.2 | 0 | 4 |
+| S13_valve_closed | predictive | 7.93 | 0.0 | 59.9 | 163.5 | 21.9 | 3.92 | 20 | 0.0 | 0.0 | 253 | 551.7 | 1 | 4 |
 | S14_earthquake | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.9 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S14_earthquake | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.7 | 6.25 | 26 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
+| S14_earthquake | reactive | 8.29 | 57.8 | 54.7 | 170.8 | 141.7 | 6.25 | 26 | 0.0 | 0.0 | 3333 | 509.3 | 0 | 0 |
 | S14_earthquake | predictive | 7.88 | 0.0 | 60.8 | 163.0 | 62.9 | 3.92 | 26 | 0.0 | 0.0 | 0 | 558.1 | 1 | 0 |
 | S15_optimizer_bad_output | fixed_rules | 8.3 | 58.8 | 59.4 | 170.7 | 132.5 | None | None | None | 45.5 | 525 | 534.3 | 0 | 0 |
-| S15_optimizer_bad_output | reactive | 8.29 | 57.2 | 54.8 | 170.7 | 141.2 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 508.9 | 0 | 0 |
-| S15_optimizer_bad_output | predictive | 8.08 | 16.4 | 57.7 | 166.2 | 85.6 | 3.92 | 23 | 0.0 | 0.0 | 0 | 535.6 | 1 | 0 |
+| S15_optimizer_bad_output | reactive | 8.29 | 58.6 | 54.7 | 170.8 | 146.6 | 6.25 | 21 | 0.0 | 0.0 | 3333 | 501.8 | 0 | 0 |
+| S15_optimizer_bad_output | predictive | 8.08 | 17.5 | 57.6 | 166.2 | 97.0 | 3.92 | 23 | 0.0 | 0.0 | 0 | 527.9 | 1 | 0 |
 | A1_atacama_2015 | fixed_rules | 7.29 | 0.0 | 81.4 | 131.5 | 0.0 | None | None | None | 104.6 | 525 | 454.9 | 0 | 0 |
 | A1_atacama_2015 | reactive | 7.2 | 0.0 | 77.4 | 128.9 | 0.0 | 6.66 | 11 | 0.0 | 0.0 | 3031 | 421.3 | 0 | 0 |
 | A1_atacama_2015 | predictive | 6.8 | 0.0 | 84.5 | 0.0 | 0.0 | 4.7 | 9 | 0.0 | 0.0 | 0 | 562.5 | 1 | 0 |
 | A2_atacama_2015_design | fixed_rules | 8.29 | 74.7 | 60.7 | 149.9 | 126.5 | None | None | None | 0.8 | 525 | 505.0 | 0 | 0 |
-| A2_atacama_2015_design | reactive | 8.24 | 64.1 | 56.8 | 149.5 | 124.8 | 6.55 | 21 | 0.0 | 0.0 | 2995 | 507.7 | 0 | 0 |
+| A2_atacama_2015_design | reactive | 8.24 | 65.8 | 56.7 | 149.5 | 125.0 | 6.55 | 21 | 0.0 | 0.0 | 2995 | 498.4 | 0 | 0 |
 | A2_atacama_2015_design | predictive | 7.77 | 0.0 | 64.1 | 139.5 | 0.0 | 3.92 | 19 | 0.0 | 5.7 | 0 | 569.1 | 1 | 0 |
 
 Column notes: *h above limit* = pond level above 8.0 m, where the beach is shorter than the 60 m minimum. *Drawdown limit exceeded* = hours where the 6 h level drop rate was more than 5 % above the engineer's limit (0.30 m/day; 0.10 m/day with pore pressure above amber; doubled above the HH level). *Make-up water* = water the plant had to take from outside because reclaim and the contingency pond could not cover demand. *Pump flow travel* = total movement of the pump setpoint; lower is smoother. Full metric list in `summary.csv`.

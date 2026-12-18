@@ -10,7 +10,7 @@ VAR_INPUT
     QIN : LREAL;                (* m3/s, from InflowEstimator *)
     VALID : BOOL;               (* from InflowEstimator *)
     AMBER : BOOL;               (* from PiezoCheck *)
-    HH : BOOL;
+    HH : BOOL;                  (* HighLevelAlarm.HH: very high level *)
     H : LREAL;                  (* m *)
     DD_MAX : LREAL := 0.30;     (* m/day, LifecycleManager.DD_MAX *)
 END_VAR

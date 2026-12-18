@@ -8,8 +8,8 @@
  },
  {
   "strategy": "reactive",
-  "scale": 1.696,
-  "storm_mm": 178,
+  "scale": 1.689,
+  "storm_mm": 177,
   "capped": false,
   "real_storm_mm": 104.8
  },

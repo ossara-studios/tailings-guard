@@ -146,7 +146,7 @@ def check_scenario(scn, xml, days=None, levels_lost_day=None, reset_by_hmi=False
         model.plant.f.levels_lost = levels_lost_day * DAY
     net = Net("TSF_Site", xml)
     _site_parameters(net, p, P())
-    net.v["CREST"], net.v["CATCH"] = p.crest, p.catch
+    net.v["CATCH"] = p.catch
     if net.fire("INIT") != ["INITO"]:
         return 0, "INIT does not reach INITO"
     s, rec, held = model.sensors(), model.rec, {}
@@ -174,14 +174,14 @@ def check_scenario(scn, xml, days=None, levels_lost_day=None, reset_by_hmi=False
 
 
 def _site_parameters(net, p, default):
-    """Scenario parameters other than CREST and CATCH: set on the instances, as you would in EAE."""
+    """Scenario parameters other than CATCH: set on the instances, as you would in EAE."""
     for sub in net.sub.values():
         if not sub.basic:
             _site_parameters(sub, p, default)
             continue
         for name in sub.v:
             a = st_runtime._PARAM_ALIAS.get(name.lower(), name.lower())
-            if name.isupper() and hasattr(p, a) and a not in ("crest", "catch") and getattr(p, a) != getattr(default, a):
+            if name.isupper() and hasattr(p, a) and a != "catch" and getattr(p, a) != getattr(default, a):
                 sub.v[name] = getattr(p, a)
 
 
