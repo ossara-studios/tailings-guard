@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<OpcUaClientComplexObject xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <OpcUaClientComplexObject UID="be71043d-bcf8-43f4-9a99-066bf9f1c71d">
+    <OpcUaAttribute Name="Namespaces" Value="" Locked="false" MaxOccurs="10" Context="D7445393F4CCC9A7" SubItems="ns0;ns1">
+      <OpcUaAttribute Name="ns1" Value="'urn:tailingsguard:tsf'" Locked="false" MaxOccurs="0" SubItems="" />
+    </OpcUaAttribute>
+    <OpcUaAttribute Name="SecurityConfiguration" Locked="false" MaxOccurs="0" Context="D7445393F4CCC9A7" SubItems="">
+      <OpcUaAttribute Name="SecurityPolicy" Value="None" Locked="false" MaxOccurs="0" SubItems="" />
+      <OpcUaAttribute Name="SecurityMode" Value="None" Locked="false" MaxOccurs="0" SubItems="" />
+      <OpcUaAttribute Name="AuthenticationMode" Value="Anonymous" Locked="false" MaxOccurs="0" SubItems="" />
+    </OpcUaAttribute>
+  </OpcUaClientComplexObject>
+</OpcUaClientComplexObject>

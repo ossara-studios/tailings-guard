@@ -1,0 +1,48 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 11.00
+# Visual Studio 2010
+# SharpDevelop 5.2
+Project("{EAD1E85F-CEF5-4861-AFF8-597F2DDE70FC}") = "IEC61499", "IEC61499\IEC61499.dfbproj", "{93F1434B-F4C3-48B5-B73E-C1243D9856D1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HMI", "HMI\HMI.csproj", "{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}"
+EndProject
+Project("{72AEB29F-A91B-8B3D-40ED-1C96841A14A3}") = "HwConfiguration", "HwConfiguration\HwConfiguration.hwconfigproj", "{5724D8B9-EE98-43B4-9A61-8748F8292AD0}"
+EndProject
+Project("{E25C2A81-DD87-490C-A304-820B0BA163F2}") = "AssetLinkData", "AssetLinkData\AssetLinkData.assetLinkDataproj", "{3E4945CD-2821-45B4-BC41-5FBBB42C7737}"
+EndProject
+Project("{B8625A29-8134-4135-BEBD-5371646CD051}") = "TopologyManager", "Topology\TopologyManager.topologyproj", "{C8F6759C-3527-4EB4-98A2-3F50E311D74E}"
+EndProject
+Project("{AF5A4E9E-1CB6-4325-AE5C-F3437C6CEE36}") = "ATVHMIPlugin", "ATVHMIPlugin\ATVHMIPlugin.atvdisplayproj", "{3FF6BCA2-895A-4C36-81D8-292880B68BCB}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Windows = Debug|Windows
+		Release|Windows = Release|Windows
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{93F1434B-F4C3-48B5-B73E-C1243D9856D1}.Debug|Windows.ActiveCfg = Debug|Windows
+		{93F1434B-F4C3-48B5-B73E-C1243D9856D1}.Debug|Windows.Build.0 = Debug|Windows
+		{93F1434B-F4C3-48B5-B73E-C1243D9856D1}.Release|Windows.ActiveCfg = Release|Windows
+		{93F1434B-F4C3-48B5-B73E-C1243D9856D1}.Release|Windows.Build.0 = Release|Windows
+		{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}.Debug|Windows.ActiveCfg = Debug|Windows
+		{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}.Debug|Windows.Build.0 = Debug|Windows
+		{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}.Release|Windows.ActiveCfg = Release|Windows
+		{540FEEAB-64E5-481A-8E47-CAD9BDA17DB4}.Release|Windows.Build.0 = Release|Windows
+		{5724D8B9-EE98-43B4-9A61-8748F8292AD0}.Debug|Windows.ActiveCfg = Debug|Windows
+		{5724D8B9-EE98-43B4-9A61-8748F8292AD0}.Debug|Windows.Build.0 = Debug|Windows
+		{5724D8B9-EE98-43B4-9A61-8748F8292AD0}.Release|Windows.ActiveCfg = Release|Windows
+		{5724D8B9-EE98-43B4-9A61-8748F8292AD0}.Release|Windows.Build.0 = Release|Windows
+		{3E4945CD-2821-45B4-BC41-5FBBB42C7737}.Debug|Windows.ActiveCfg = Debug|Windows
+		{3E4945CD-2821-45B4-BC41-5FBBB42C7737}.Debug|Windows.Build.0 = Debug|Windows
+		{3E4945CD-2821-45B4-BC41-5FBBB42C7737}.Release|Windows.ActiveCfg = Release|Windows
+		{3E4945CD-2821-45B4-BC41-5FBBB42C7737}.Release|Windows.Build.0 = Release|Windows
+		{C8F6759C-3527-4EB4-98A2-3F50E311D74E}.Debug|Windows.ActiveCfg = Debug|Windows
+		{C8F6759C-3527-4EB4-98A2-3F50E311D74E}.Debug|Windows.Build.0 = Debug|Windows
+		{C8F6759C-3527-4EB4-98A2-3F50E311D74E}.Release|Windows.ActiveCfg = Release|Windows
+		{C8F6759C-3527-4EB4-98A2-3F50E311D74E}.Release|Windows.Build.0 = Release|Windows
+		{3FF6BCA2-895A-4C36-81D8-292880B68BCB}.Debug|Windows.ActiveCfg = Debug|Windows
+		{3FF6BCA2-895A-4C36-81D8-292880B68BCB}.Debug|Windows.Build.0 = Debug|Windows
+		{3FF6BCA2-895A-4C36-81D8-292880B68BCB}.Release|Windows.ActiveCfg = Release|Windows
+		{3FF6BCA2-895A-4C36-81D8-292880B68BCB}.Release|Windows.Build.0 = Release|Windows
+	EndGlobalSection
+EndGlobal

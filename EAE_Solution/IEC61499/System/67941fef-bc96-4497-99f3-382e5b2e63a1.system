@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<System 
+xmlns:xsi = "http://www.w3.org/2001/XMLSchema-instance" 
+xmlns="https://www.se.com/LibraryElements"
+Name="System" Comment="System Configuration" ID="67941fef-bc96-4497-99f3-382e5b2e63a1">
+ <VersionInfo Organization="Schneider Electric" Version="0.0" Author=" " Date="12/17/2026" />
+</System>

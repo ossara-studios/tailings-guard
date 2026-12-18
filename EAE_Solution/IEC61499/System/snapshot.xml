@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<baseline xmlns:xsd="http://www.nxtControl.com/Snapshot" xmlns="http://tempuri.org/XMLSchema1.xsd">
+  <deployment>
+    <network_profile name="(Local Test)">
+      <device id="be71043d-bcf8-43f4-9a99-066bf9f1c71d" CompileTime="2026-12-18 01:14:22Z">
+        <sref snapshot="{F8A17FC9-B04F-459C-BEF6-4BAE17F2129C}" state="ACTIVE" />
+      </device>
+    </network_profile>
+  </deployment>
+</baseline>

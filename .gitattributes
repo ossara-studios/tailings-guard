@@ -1,3 +1,2 @@
-*.sh  text eol=lf
-*.bat text eol=crlf
-*.png binary
+# The EAE solution is stored exactly as EAE writes it (BOMs, CRLF)
+EAE_Solution/** -text

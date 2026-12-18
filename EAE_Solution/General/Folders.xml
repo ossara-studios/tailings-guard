@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Folders xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Name="TailingsGuard" Version="1.6.0.0" xmlns="http://www.nxtcontrol.com/IEC61499.xsd">
+  <Folder Type="SystemDevice" Name="Root">
+    <Items>
+      <item>be71043d-bcf8-43f4-9a99-066bf9f1c71d</item>
+    </Items>
+  </Folder>
+</Folders>
