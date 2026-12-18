@@ -14,6 +14,7 @@ from .nodes import OUT, REC, OUT2, IN, IN2
 URL = "opc.tcp://127.0.0.1:48410/ossara/model"
 EAE_NS = 1                       # EAE's own index for urn:ossara:tsf (first one added to CONNECT): nsdi=, not ns=, which is the server's
 OLD = {"STEP_CALL", "OK_STEP_CALL", "RETRY_STEP_CALL", "PAUSE"}                                     # blocks of earlier installs
+RETIRED = {"HighLevelInterlock"}                     # Ossara block types an earlier install wrote; removed on install
 LIB, STD, MAIN = "Standard.OPCUAClient", "IEC61499.Standard", eae_project.NAMESPACE
 SITE = {"Z1": {"CATCH": "1500000.0"}, "B1": {"CATCH": "3000000.0"}, "C1": {"CATCH": "34000000.0"}}
 T = {"Double": "LREAL", "Boolean": "BOOL"}
@@ -193,6 +194,10 @@ def _register(folder, types):
     proj = folder / "IEC61499.dfbproj"
     raw = proj.read_bytes().decode("utf-8-sig")
     text, items = raw.replace("\r\n", "\n"), []
+    for n in RETIRED - set(types):
+        entry = f'    <Compile Include="{n}.fbt">\n      <IEC61499Type>Basic</IEC61499Type>\n    </Compile>\n'
+        text = text.replace(entry, "")
+        (folder / f"{n}.fbt").unlink(missing_ok=True)
     for n, t in types.items():
         kind = "Composite" if isinstance(t, eae_project.CompositeType) else "Basic"
         (folder / f"{n}.fbt").write_text(t.xml(), encoding="utf-8")
@@ -204,6 +209,7 @@ def _register(folder, types):
     if items:
         end = text.rindex("</Project>")
         text = text[:end] + "  <ItemGroup>\n" + "\n".join(items) + "\n  </ItemGroup>\n" + text[end:]
+    if text != raw.replace("\r\n", "\n"):
         proj.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode())
 
 
