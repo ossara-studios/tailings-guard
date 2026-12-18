@@ -16,10 +16,10 @@ through all four life stages: operation, care & maintenance, closure, and post-c
 walking the pond, not the engineer. GISTM itself asks operators to adopt new and emerging technologies and
 approaches (Requirement 6.6).
 
-**To run it:** TailingsGuard runs only in EAE; there is no other way to run it. `SETUP.md` sets it up on a new
-computer, step by step (about 30 minutes, most of it installing EAE); after that everything is done in EAE. The
-Python in this folder does two things: it installs TailingsGuard into EAE, and it runs the reference model the
-results below come from.
+**To run it:** TailingsGuard runs only in EAE; there is no other way to run it. The EAE solution comes ready in
+`EAE_Solution/`, set up for the simulated storm. `SETUP.md` takes a new computer from nothing to the storm running
+on EAE (about 30 minutes, most of it installing EAE): install the dependencies, open the solution, deploy and run.
+The Python in this folder runs the pond model that EAE calls, and the reference model the results below come from.
 - **What it controls:** pumps and valves only. That means reclaim pumps, decant valve, discharge spigots, seepage
   sump pumps, the treatment feed valve and the plant make-up valve. The spillway is passive.
 - **What it does:** watches every reading every 5 minutes, holds the pond inside the design basis, finds
@@ -49,10 +49,11 @@ Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated 
 the routine work saved alone pays it back in about 0.6-7.5 years (`docs/COSTS.md`).
 
 **What is in the folder:**
-- **The EAE control application**, as 38 function blocks in Structured Text (`eae/fb/`), verified to reproduce
-  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). One
-  command installs it into an EAE solution, with its HMI (`SETUP.md`). EAE drives the model over OPC UA
-  (`eae/BUILD_GUIDE.md`). There are HMI mock-ups for every screen (`eae/HMI_SPEC.md`). **This is the product.**
+- **The EAE solution** (`EAE_Solution/TailingsGuard.sln`), ready to open, deploy and run: the control application,
+  its OPC UA link to the model and its HMI, set up for the simulated storm. **This is the product.** The control
+  application is 38 function blocks in Structured Text (`eae/fb/`), verified to reproduce the Python reference
+  exactly, and also generated as native EAE blocks (`eae/project/`). EAE drives the model over OPC UA
+  (`eae/BUILD_GUIDE.md`). There are HMI mock-ups for every screen (`eae/HMI_SPEC.md`).
 - **A Python model** of a mine's tailings facility, which stands in for the real pond and its instruments (EAE
   calls it), and which the analysis uses:
   - pond water balance and geometry;
@@ -278,13 +279,12 @@ needed. To start over, delete the `.venv` folder. Step 4 should end with `ALL PA
 
 Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run_mac_linux.sh`.
 
-**Install TailingsGuard into EAE** (Windows, `SETUP.md`):
+**With EAE** (Windows, `SETUP.md`; the solution itself is ready in `EAE_Solution/`):
 
 | Command | What it does |
 |---|---|
-| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls (`SETUP.md`, step 3) |
-| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into a closed EAE solution (`SETUP.md`, step 5). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
-| `--compare-eae results/eae_run_<scenario>.csv --live-scenario <scenario>` | PASS/FAIL: does a recorded EAE run match the Python reference? |
+| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls (`SETUP.md`, step 2) |
+| `--compare-eae FOLDER\results\eae_run_S2_demo.csv --live-scenario S2_demo` | PASS/FAIL: does the EAE run match the Python reference? |
 
 **Analysis and checks** (any computer; these run the Python reference, not TailingsGuard):
 
@@ -354,7 +354,8 @@ waits until EAE starts a run.
 | Path | Contents |
 |---|---|
 | `SETUP.md` | setting TailingsGuard up on a new computer and running it in EAE |
-| `run_demo.py` | installs TailingsGuard into EAE (`--model-install`, `--eae-install`), checks EAE runs, and runs the analysis |
+| `EAE_Solution/` | **the product**: the EAE solution, ready to open, deploy and run (`SETUP.md`) |
+| `run_demo.py` | installs the model EAE calls (`--model-install`), checks EAE runs, and runs the analysis |
 | `run_windows.bat`, `run_mac_linux.sh` | one-click scripts that reproduce the analysis (they do not run TailingsGuard) |
 | `tsf/params.py` | every assumption in one place (also `eae/params.csv`, marked with who sets each one on a site) |
 | `tsf/plant.py`, `tsf/model.py` | the Python model: physics plus optimizer, one step per call |

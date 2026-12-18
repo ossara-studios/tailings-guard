@@ -1,7 +1,8 @@
 # Building the EAE application (EcoStruxure Automation Expert 25)
 
 EAE runs the whole application: the data, the control logic, the pumps and valves, the alarms, the approvals and the
-HMI. To set it up on a new computer, follow `../SETUP.md`; this guide explains the application block by block.
+HMI. The solution comes ready in `../EAE_Solution/`; to open, deploy and run it on a new computer, follow
+`../SETUP.md`. This guide explains the application block by block.
 The pond and the pumping planner are the model. It runs in the background on a computer (this PC in the demo), and
 EAE starts it and calls it on every scan over OPC UA. Nobody works in a terminal.
 
@@ -33,10 +34,11 @@ You can build and prove the water-control layer first (S2 storm), then add the l
 - The same holds over OPC UA with the split node groups (`--opcua-check`).
 - If EAE runs the same algorithms, it will produce the same numbers. `--compare-eae` proves it at the end.
 
-## Quick path: import the generated project
+## The ready solution and the generated project
 
-Steps 2, 3, 4 and 4b below describe the application block by block. You do not have to type it in:
-`python run_demo.py --eae-project` generates it as native EAE blocks in `project/`.
+Steps 2, 3, 4 and 4b below describe the application block by block. You do not have to type it in: the solution in
+`../EAE_Solution/` already holds all of it, set up for the simulated storm (`S2_demo`). Open, deploy and run it with
+`../SETUP.md`. `python run_demo.py --eae-project` also generates the blocks as native EAE blocks in `project/`.
 
 | Folder in `project/` (one zip per block) | Contents |
 |---|---|
@@ -44,34 +46,21 @@ Steps 2, 3, 4 and 4b below describe the application block by block. You do not h
 | `TailingsGuard_DataReplay_S2`, `_T_PHASE` | the data lists of the S2 storm and the life-stage run |
 | `TailingsGuard_DataReplay_Z1`, `_B1`, `_C1` | the three real failures: Sino-Metals, Brumadinho, Chinchorro |
 
-`../SETUP.md` gives every click. In short:
-1. In EAE, create a solution with the **Full Solution (Windows HMI)** template, in a local folder (not OneDrive). It has
-   one application (`APP1`) and one Soft dPAC (`EcoRT_0`), which is what the installer expects.
-2. **Close the solution**, then write the wired application into it:
+What the ready solution contains (made with the generator in `tsf/eae_app.py` on a **Full Solution (Windows HMI)**
+solution, which has one application, `APP1`, and one Soft dPAC, `EcoRT_0`):
+- the blocks, and on the Soft dPAC the OPC UA blocks, the `S2_demo` data list, `TSF_Site` and the scan loop;
+- a reference to `Standard.OPCUAClient`, with its editor on (Step 1, items 2 and 3). The library comes with EAE 25.0
+  and runs on Soft dPAC, not on M580, M251, M262 or HA Soft dPAC;
+- the connection (namespace, security None) and **Enable Client**;
+- Runtime Simulation on port 51599 (an installed Soft dPAC service may listen on 51499);
+- the HMI (below), with the user `tester`.
 
-   ```
-   python run_demo.py --eae-install "C:\path\to\YourSolution" --live-scenario S2_demo
-   ```
+On **Deploy and Diagnostic**, profile **(Local Test)**: tick `EcoRT_0`, **Action > Runtime Simulation > Start**, then the
+green action button, **Login**, and in the Deploy To Run assistant **Clean**, **Deploy device configuration** (the first
+time; without it Enable Client stays off) and **Run**, then **Deploy**. Prove the run with Step 6. To run again, deploy
+again: EAE puts the model back to the first step itself.
 
-   Add `--auto-approve` for the exact check of Step 6 only: it approves every prompt, so no operator is in the loop.
-   The installer:
-   - adds or refreshes the blocks (to import them by hand instead, select all the zips of `project/TailingsGuard_TSF/`
-     and of one data list; keep the file names: EAE reads the block type from them, and reports a missing licence if
-     one does not match);
-   - places the OPC UA blocks, the data list, `TSF_Site` and the scan loop on the Soft dPAC;
-   - references `Standard.OPCUAClient` and switches on its editor (Step 1, items 2 and 3). The library comes with
-     EAE 25.0 and runs on Soft dPAC, not on M580, M251, M262 or HA Soft dPAC;
-   - sets the connection (namespace, security None), **Enable Client**, and `CATCH` for a real failure;
-   - moves Runtime Simulation to port 51599 when 51499 is taken (an installed Soft dPAC service listens there);
-   - writes the HMI (below).
-
-   It only writes to a new application or one it made itself. Run it again to change scenario.
-3. Open the solution. On **Deploy and Diagnostic**, profile **(Local Test)**: tick `EcoRT_0`, **Action > Runtime
-   Simulation > Start**, then the green action button, **Login**, and in the Deploy To Run assistant **Clean**, **Deploy
-   device configuration** (the first time; without it Enable Client stays off) and **Run**, then **Deploy**.
-4. Prove the run with Step 6. To run again, deploy again: EAE puts the model back to the first step itself.
-
-**To wire it by hand instead** of step 4, build the OPC UA link of Step 1, place one `TSF_Site` and one `DataReplay_x`,
+**To wire it by hand instead**, build the OPC UA link of Step 1, place one `TSF_Site` and one `DataReplay_x`,
 and connect pins by name:
 
 | `TSF_Site` pin | Connect to |
@@ -123,17 +112,21 @@ failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
   17 December 2026): nobody approving, and approved with the HMI's **Approve** button 15.6 simulated hours after the
   prompt. Both gave a level and setpoint difference of 0.0000 from the reference with the same operator on every scan.
   Approved: peak 7.96 m, the red pressure alarm clears on day 13.7. Not approved: peak 8.28 m, still red on day 14.
-- **From a new solution** (same day): a fresh **Full Solution (Windows HMI)** solution, set up only with `SETUP.md`
-  (the installer added the client library, its editor and the simulation port), with the renamed model address. Approved
-  from the HMI 9.9 simulated hours after the prompt: 0.0000 level and setpoint difference on all 3,456 scans, peak 7.93 m.
+- **From a new solution** (same day): a fresh **Full Solution (Windows HMI)** solution, made with the generator
+  (client library, editor and simulation port included), with the renamed model address. Approved from the HMI 9.9
+  simulated hours after the prompt: 0.0000 level and setpoint difference on all 3,456 scans, peak 7.93 m. This is the
+  solution in `../EAE_Solution/`.
+- **From the repository** (same day): `EAE_Solution/` in a fresh clone, opened where it was cloned, built, deployed with
+  device configuration and run, nobody approving: 0 data mismatches and 0.0000 level and setpoint difference on all
+  3,456 scans, peak 8.28 m.
 - **Not checked yet:** the three real failures and the `T_PHASE` demo on EAE's runtime (their packages pass the EAE compiler
   and the generated network matches the reference in `--eae-check`), the HMI buttons other than Approve, a physical
   controller, and an encrypted OPC UA link.
 
-**The HMI.** `--eae-install` writes three screens into the solution: Overview, Approval and Pumps.
-1. Once per solution: create an HMI user in the Studio (**View > User Management**, **<new user>**; the password needs 8
-   or more characters with an uppercase letter, a lowercase letter and a symbol). The HMI asks for it at every start.
-2. After every install: **Build** in the HMI group of the Home tab, before you deploy.
+**The HMI.** The solution has three screens: Overview, Approval and Pumps.
+1. It comes with the HMI user `tester`. To add another: **View > User Management**, **<new user>**; the password needs 8
+   or more characters with an uppercase letter, a lowercase letter and a symbol. The HMI asks for a user at every start.
+2. **Build** in the HMI group of the Home tab, before you deploy.
 3. With the application running: in the Solution Explorer, right-click **Canvases > 1280x980** and choose
    **Start Local HMI**. It can also be started late: it shows the latest values at once.
 4. When Overview says "WAITS FOR YOU", open **Approval** and press **Approve** or **Reject**.
@@ -141,7 +134,6 @@ failure, set `CATCH` on `TSF_Site` (it reaches SafeModeEstimator from there):
 In `S2_demo` the prompt comes at day 3.2, about 17 seconds after the start. If nobody answers, the extra pumping stays off
 for the whole run: there is no very-high-level trip to take over, only the LEVEL_HH alarm. The pond then peaks at 8.28 m
 and is still at 8.10 m, with the pressure alarm red, on day 14 (approved after 1 h: peak 7.89 m, red clears on day 13.3).
-To run without a person, install with `--auto-approve`.
 
 The `.fbt` files are generated. Change `fb/*.st`, `glue/*.st` or `tsf/eae_wiring.py`, then run `--eae-project`.
 
@@ -211,7 +203,7 @@ UaExpert). You should see `Objects/Model/In|Out|Rec|Fault|Info` and the methods 
 
 ## Step 1: OPC UA link (proposal phase 2)
 
-`--eae-install` does items 2 to 5 itself; this is how to do them by hand.
+The ready solution has items 2 to 5 done; this is how to do them by hand.
 
 1. Create a new solution and add a **Soft dPAC** device (the Simulation dPAC runs on this PC).
 2. Reference the client library: Solution Explorer → right-click the solution → **References** → **Installed
@@ -546,7 +538,7 @@ after the prompt (the reference operator answers after 30 minutes).
 
 The operator's timing matters, because approvals change pumping (inspections don't):
 
-- **Hands-off check (exact).** Temporarily wire `TSF_WaterControl.APPROVE` to TRUE (`--eae-install ... --auto-approve` does it, and confirms a change of stage), run, then compare with
+- **Hands-off check (exact).** Temporarily wire `TSF_WaterControl.APPROVE` to TRUE (and confirm a change of stage), run, then compare with
   `--operator-delay-h 0`. Expect differences of 0.
 - **Live operator.** The default reference approves 30 minutes (6 scans) after each prompt. Pressing Approve
   roughly 6 scans after the prompt gives a near-identical run.
@@ -568,8 +560,8 @@ pulses `Out.Rep…` so EAE resets the block (OPCUA_READ #2). In EAE only `CATCH`
 For each one:
 
 1. Set the parameters, swap in the DataReplay block (the generated `DataReplay_Z1`, `_B1` or `_C1` from `project/`:
-   the single blocks named above do not fit in EAE), with its own `Model.Start_Z1`, `_B1` or `_C1` call. `--eae-install`
-   with `--live-scenario <name>` does all of this (`Z1_sino_metals_2025`, `B1_brumadinho_2018` or `C1_chinchorro_2024`).
+   the single blocks named above do not fit in EAE), with its own `Model.Start_Z1`, `_B1` or `_C1` call. The ready solution runs the storm
+   only; a replay is wired into a copy of it this way.
    For Chinchorro the server gives the optimizer the forecast as it was actually issued.
 2. Run to the end of the list, then compare:
    `python run_demo.py --compare-eae C:\Users\<you>\TailingsGuardModel\results\eae_run_<name>.csv --live-scenario <name>`.
@@ -582,28 +574,12 @@ For each one:
 4. Test vectors: `eae/test_vectors/C1_chinchorro_2024/` (whole run), `Z1_sino_metals_2025/` and
    `B1_brumadinho_2018/` (first 14 days, to keep the files small; the whole run is checked by step 2).
 
-**Demo speed.** About 49 ms per scan on the simulated Soft dPAC. For a presentation use the short versions: they start a few
-days before the event and stop after it.
-
-| Story | Short version | Days shown | Scans | Time | Whole run |
-|---|---|---|---|---|---|
-| Extreme storm | `S2_demo` | 2 to 14 | 3,456 | about 2.8 min (days 2 to 10: 1.9 min, measured) | about 3.5 min |
-| Operation to closure | `T_PHASE_demo` | 4 to 14.5 | 3,024 | about 2.5 min | about 5 min |
-| Sino-Metals | `Z1_demo` | 28 to 36 | 2,304 | about 1.9 min | about 12 min |
-| Brumadinho | `B1_demo` | 59 to 76.5 | 5,040 | about 4.1 min | about 28 min |
-| Chinchorro | `C1_demo` | 9 to 16 | 2,016 | about 1.6 min | about 4 min |
-
-Install one with `--eae-install SOLUTION_FOLDER --live-scenario <short version>`. To switch stories without a command, keep
-one copy of the solution per story and open the one you want in the Studio.
-
-A short version starts with its own settled pond and an empty trend history, so its times differ a little from the whole run.
-The Brumadinho trend warning comes on day 75.0 instead of 66.9, and the Sino-Metals sump overflows about a day earlier. Quote
-results from the whole runs. `--compare-eae` compares a short version with the same short version of the reference.
+**Demo speed.** About 49 ms per scan on the simulated Soft dPAC. The ready solution runs the short version of the storm,
+`S2_demo`: days 2 to 14, 3,456 scans, about 2.8 minutes (the whole run, days 0 to 14, takes about 3.5 minutes). It starts
+with its own settled pond, so `--compare-eae` compares it with the same short version of the reference.
 
 `DataReplay_B1_brumadinho_2018.st` is far over EAE's 64 KB instance limit as one block. The generated `DataReplay_B1` splits it
 over 23 blocks, which EAE's compiler accepts; check early that the Soft dPAC has the memory for it (about 1.1 MB of data).
-
-Each of them runs only in EAE: install it with `--eae-install SOLUTION_FOLDER --live-scenario <name>` (`SETUP.md`).
 
 ## Security: IEC 62443 zones and conduits
 

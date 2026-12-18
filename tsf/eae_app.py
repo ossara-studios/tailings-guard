@@ -1,7 +1,9 @@
 """The EAE application network (BUILD_GUIDE Steps 1, 4 and 4b): OPC UA link, data list, TSF_Site and the scan loop.
 
 `install(solution, label)` writes it into a solution made with EAE's "Full Solution" template, as application blocks
-mapped to the Soft dPAC, so the loop does not have to be drawn by hand. Close the solution in the Studio first.
+mapped to the Soft dPAC, so the loop does not have to be drawn by hand. The ready solution in EAE_Solution/ was made
+this way (label "S2_DEMO"); it is for maintainers rebuilding that solution, not a step of the setup. `Network` is also
+what --eae-check runs.
 """
 import hashlib
 import re

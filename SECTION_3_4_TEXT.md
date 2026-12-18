@@ -17,14 +17,15 @@ whole life of the mine: operation, care & maintenance, closure and post-closure.
 - three real failures replayed on our facility, one per life stage (Sino-Metals 2025 in operation, Brumadinho
   2019 in care & maintenance, Chinchorro 2024 in closure), with the
   real weather before each and the environmental damages prevented;
-- the EAE application as 38 function blocks in Structured Text, installed into EAE 25 with one command, with its HMI,
-  a setup guide (`SETUP.md`), a build guide and HMI mock-ups;
+- the EAE solution (`EAE_Solution/`), ready to open, deploy and run in EAE 25: the simulated storm, with its HMI;
+- the 38 function blocks in Structured Text, a setup guide (`SETUP.md`), a build guide and HMI mock-ups;
 - pre-generated results.
 
-No login needed. All graphs are already in `results/`.
+No login is needed to open the folder. All graphs are already in `results/`. The EAE HMI signs in as `tester` (the
+password is given with the submission).
 
-**To run the product** you need EcoStruxure Automation Expert 25 and Python 3.9 or newer: `SETUP.md` sets it up
-on a new computer, and from then on everything runs in EAE. TailingsGuard runs only in EAE; there is no other way to
+**To run the product** you need EcoStruxure Automation Expert 25 and Python 3.9 or newer. The EAE solution is ready in
+the folder: `SETUP.md` installs the dependencies, then you open the solution, deploy and run, all in EAE. TailingsGuard runs only in EAE; there is no other way to
 run it.
 
 **To reproduce the analysis** (no EAE needed) you need Python 3.9 or newer. This runs the Python reference model the
