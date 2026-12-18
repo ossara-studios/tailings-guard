@@ -1,6 +1,6 @@
 """OPC UA link between EAE and the Python model.
 
-The Python model is the OPC UA server; EAE (or the Python EAE stand-in) is the client and drives time:
+The Python model is the OPC UA server; EAE is the client and drives time:
 
   once:       call  Model.Start_<data list>           (the model goes back to the first step of that run)
   each scan:  read Model.Out.* and Model.Rec.*        (instruments and the latest recommendation; two reads at once)
@@ -12,6 +12,7 @@ EAE does so: one round trip per scan (about 46 ms in its client) instead of five
 EAE did not fetch before the next one, which would mean the order was not kept.
 
 The server (--model-install) runs in the background and waits: EAE starts, drives and restarts every run.
+Nothing here runs TailingsGuard without EAE. EAETestClient makes EAE's calls only to test this server (--opcua-check).
 
 Namespace urn:tailingsguard:tsf, string NodeIds such as "ns=2;s=Model.Out.L1" (index printed at start-up). Lost
 sensors are published with an OPC UA Bad status, which EAE sees as the quality of a VTQ input.
@@ -21,7 +22,6 @@ import asyncio
 import copy
 import logging
 import math
-import time
 
 from asyncua import Client, Server, ua
 from asyncua.common.callback import CallbackType
@@ -262,13 +262,14 @@ class ModelServer:
             self._save()
 
 
-class EAEStandIn:
-    """The EAE side in Python: data list + Site (the same function blocks) + the same OPC UA calls EAE makes."""
+class EAETestClient:
+    """Tests the model server (--opcua-check): makes the OPC UA calls EAE makes, with the reference blocks, and
+    checks every scan against the offline run. It is not a way to run TailingsGuard: that runs only in EAE."""
 
     def __init__(self, p, data, site, url, start=None):
         self.p, self.data, self.site, self.url, self.start = p, data, site, url, start
 
-    async def run(self, speed=None, on_scan=None):
+    async def run(self, on_scan=None):
         p, site = self.p, self.site
         async with Client(self.url) as c:
             idx = await c.get_namespace_index(NS)
@@ -284,7 +285,6 @@ class EAEStandIn:
             dev = Devices(p)
             dev.start(self.data[0].get("phase", 0))
             for k, ext in enumerate(self.data):
-                t0 = time.perf_counter()
                 dvs = await c.read_attributes(out_nodes + rec_nodes)
                 s = {}
                 for (name, vt), dv in zip(OUT, dvs[:len(OUT)]):
@@ -329,8 +329,6 @@ class EAEStandIn:
                 await c.write_values(in2_nodes, [_dv(x, vt) for x, (_, vt) in zip(vals2, IN2)])   # second OPCUA_WRITE: the model steps
                 if on_scan:
                     on_scan(k, s, cmd, info)
-                if speed:
-                    await asyncio.sleep(max(0.0, p.dt / speed - (time.perf_counter() - t0)))
 
 
 def _quiet():
@@ -358,12 +356,12 @@ async def _check(scn, strategy, days, port):
     await server.start()
     rows = []
     try:
-        standin = EAEStandIn(run["p"], run["data"], run["site"], url, start)
+        client = EAETestClient(run["p"], run["data"], run["site"], url, start)
 
         def on_scan(k, s, cmd, info):
             rows.append(server.model.plant.log[-1] + (info["mode"], int(info["pending"]), ";".join(info["alarms"]),
                                                       round(info["score"], 2), info["band"]))
-        await standin.run(on_scan=on_scan)
+        await client.run(on_scan=on_scan)
     finally:
         await server.stop()
     return None if scn in DEMOS else metrics(scn, strategy, run["p"], server.model.plant, run["site"], rows), rows
@@ -397,38 +395,6 @@ def serve_forever(port=48410, out_dir="results", scn="S2_extreme_storm", record=
     """The model server: one process that waits for EAE. Nothing has to be started or stopped between runs."""
     try:
         asyncio.run(_serve(port, out_dir, scn, record, days, host))
-    except KeyboardInterrupt:
-        print("stopped")
-
-
-async def _standin(scn, record, url, speed, days, rehearse_port, out_csv=None):
-    _quiet()
-    run = build(scn, "predictive", record=record, days=days)
-    p, site, server = run["p"], run["site"], None
-    start = next((k for k, v in nodes.RUNS.items() if v == scn), None) if not (rehearse_port or record or days) else None
-    if rehearse_port:                                   # model server in the same process (rehearsal)
-        url = f"opc.tcp://127.0.0.1:{rehearse_port}/tailingsguard/model"
-        server = ModelServer(url, run, out_csv=out_csv)
-        await server.start()
-
-    def on_scan(k, s, cmd, info):
-        if k % 12 == 0:
-            d = s["t"] / 86400
-            print(f"day {d:6.2f}  level {site.h_last:.2f} m  Q_SP {cmd['q_set']:.2f}  pumps "
-                  f"{''.join('1' if r else '0' for r in cmd['run'])}  valve {100 * cmd['makeup']:.0f} %  "
-                  f"{info['mode']:<13s} inspect {['GREEN', 'YELLOW', 'ORANGE', 'RED'][max(info['band'], 0)]:<6s} "
-                  f"{','.join(a for a in info['alarms'] if a not in ('PP_AMBER',))}", flush=True)
-    try:
-        await EAEStandIn(p, run["data"], site, url, start).run(speed=speed, on_scan=on_scan)
-    finally:
-        if server:
-            await server.stop()
-
-
-def standin(scn="S2_extreme_storm", record=None, url="opc.tcp://127.0.0.1:48410/tailingsguard/model", speed=None,
-            days=None, rehearse_port=None, out_csv=None):
-    try:
-        asyncio.run(_standin(scn, record, url, speed, days, rehearse_port, out_csv))
     except KeyboardInterrupt:
         print("stopped")
 

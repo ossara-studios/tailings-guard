@@ -16,8 +16,10 @@ through all four life stages: operation, care & maintenance, closure, and post-c
 walking the pond, not the engineer. GISTM itself asks operators to adopt new and emerging technologies and
 approaches (Requirement 6.6).
 
-**To run it:** TailingsGuard runs in EAE. `SETUP.md` sets it up on a new computer, step by step (about 30 minutes,
-most of it installing EAE); after that everything is done in EAE.
+**To run it:** TailingsGuard runs only in EAE; there is no other way to run it. `SETUP.md` sets it up on a new
+computer, step by step (about 30 minutes, most of it installing EAE); after that everything is done in EAE. The
+Python in this folder does two things: it installs TailingsGuard into EAE, and it runs the reference model the
+results below come from.
 - **What it controls:** pumps and valves only. That means reclaim pumps, decant valve, discharge spigots, seepage
   sump pumps, the treatment feed valve and the plant make-up valve. The spillway is passive.
 - **What it does:** watches every reading every 5 minutes, holds the pond inside the design basis, finds
@@ -47,7 +49,12 @@ Workload hours are model assumptions (`tsf/params.py`, `wk_*`), to be validated 
 the routine work saved alone pays it back in about 0.6-7.5 years (`docs/COSTS.md`).
 
 **What is in the folder:**
-- **A Python model** of a mine's tailings facility:
+- **The EAE control application**, as 38 function blocks in Structured Text (`eae/fb/`), verified to reproduce
+  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). One
+  command installs it into an EAE solution, with its HMI (`SETUP.md`). EAE drives the model over OPC UA
+  (`eae/BUILD_GUIDE.md`). There are HMI mock-ups for every screen (`eae/HMI_SPEC.md`). **This is the product.**
+- **A Python model** of a mine's tailings facility, which stands in for the real pond and its instruments (EAE
+  calls it), and which the analysis uses:
   - pond water balance and geometry;
   - beach and spigots, decant tower, seepage to a toe sump, treatment plant with a discharge permit, spillway;
   - pore pressure in the dam wall (a labelled stand-in);
@@ -57,11 +64,10 @@ the routine work saved alone pays it back in about 0.6-7.5 years (`docs/COSTS.md
   - fault injection.
 - **A manual-routine baseline**: today's OMS rounds (shift checks, spigot rotation, daily sump checks, weekly data
   reviews, quarterly visits after closure), with the hours each task takes.
-- **A forecast optimizer.** Every hour it plans 72 h ahead against 24 possible versions of the weather.
-- **The EAE control application**, as 38 function blocks in Structured Text (`eae/fb/`), verified to reproduce
-  the Python reference exactly, and generated as native EAE blocks with the wiring done (`eae/project/`). One
-  command installs it into an EAE solution, with its HMI (`SETUP.md`). EAE drives the model over OPC UA
-  (`eae/BUILD_GUIDE.md`). There are HMI mock-ups for every screen (`eae/HMI_SPEC.md`).
+- **A forecast optimizer.** Every hour it plans 72 h ahead against 24 possible versions of the weather. EAE calls
+  it and decides what is applied.
+- **A Python reference** of the EAE blocks (`tsf/eae_fbs.py`), so the results and checks can be run on any
+  computer. It is the measuring tool, not a second way to run the product.
 - **Real weather:** the March 2015 Atacama storm that flooded Copiapó, Tierra Amarilla and Chañaral
   (`docs/WHY_ATACAMA.md`).
 
@@ -205,10 +211,11 @@ None of the strategies crosses the limit in this storm, but ours keeps far more 
 - **Pumping capacity** is a hard limit. With a pond normally held at 6.5 m, ours still crosses the limit in the
   200 mm storm (64 h against 138 h; `results/sensitivity.md`).
 
-## Reproduce the results (Python, any computer)
+## Reproduce the analysis (Python, any computer)
 
-The product runs in EAE: see `SETUP.md`. The steps below only reproduce the analysis, the simulations and graphs in
-`results/` and `docs/`, on Windows, macOS or Linux, without EAE.
+**This does not run TailingsGuard.** The product runs only in EAE: see `SETUP.md`. The steps below reproduce the
+analysis, the simulations and graphs in `results/` and `docs/`, on Windows, macOS or Linux, with the Python
+reference model.
 
 ### Step 0: install Python (once)
 
@@ -269,7 +276,17 @@ needed. To start over, delete the `.venv` folder. Step 4 should end with `ALL PA
 
 ### All commands
 
-Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run_mac_linux.sh`:
+Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run_mac_linux.sh`.
+
+**Install TailingsGuard into EAE** (Windows, `SETUP.md`):
+
+| Command | What it does |
+|---|---|
+| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls (`SETUP.md`, step 3) |
+| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into a closed EAE solution (`SETUP.md`, step 5). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
+| `--compare-eae results/eae_run_<scenario>.csv --live-scenario <scenario>` | PASS/FAIL: does a recorded EAE run match the Python reference? |
+
+**Analysis and checks** (any computer; these run the Python reference, not TailingsGuard):
 
 | Command | What it does |
 |---|---|
@@ -279,21 +296,15 @@ Add these after `python run_demo.py` (venv active), `run_windows.bat` or `sh run
 | `A1_atacama_2015` (any scenario name) | just that scenario |
 | `--selftest` | 143 checks: water balances (pond, tank, contingency pond, sump) in every life stage and real-failure replay, interlocks, pumps and standby, overpressure, make-up valve, approvals, stage changes, slope limits, permit, sensor faults, SAFE mode, watchdog, inspections and earthquake, each slip found sooner by the agent, the workload accounting, less water held, each real failure's trigger reproduced by the routine and not by the agent, the issued forecast, broken optimizer outputs (NaN, negative, zero, too low, too high) never worse than EAE alone, and that the Structured Text in `eae/fb/` reproduces the reference on every scan |
 | `--eae-project` | generates the native EAE blocks and import packages in `eae/project/`, and checks them with EAE's own compiler if EAE is installed |
-| `--eae-install SOLUTION_FOLDER --live-scenario S2_demo` | writes the wired OPC UA application and its HMI into a closed EAE solution (`SETUP.md`, step 5). Short versions for a demo, 2 to 4 minutes on EAE: `S2_demo`, `T_PHASE_demo`, `Z1_demo`, `B1_demo`, `C1_demo` |
 | `--eae-check` | runs the generated EAE network through all 37 scenarios, plus both level sensors lost during the storm, and the life-stage and real-failure runs again with the HMI reset buttons (58 runs); every output must equal the reference on every scan (about 1 min) |
-| `--rehearse --live-scenario A2_atacama_2015_design --speed 1200` | development only: the model server plus a Python stand-in for EAE, one simulated day every 72 s |
-| `--model-install FOLDER` | installs the pond model and planner as a background program (no window) that EAE starts and calls (`SETUP.md`, step 3) |
-| `--model-server` | the same model server in a terminal (development) |
-| `--eae-standin` | development only: the Python stand-in for EAE against a running model server |
-| `--compare-eae results/eae_run_<scenario>.csv --live-scenario <scenario>` | PASS/FAIL: does a recorded EAE run match the Python reference? |
-| `--opcua-check` | S2 over OPC UA; every scan must match the offline run |
+| `--opcua-check` | tests the model server's OPC UA interface: a test client makes EAE's calls through S2, and every scan must match the offline run |
 | `--st-check` | all 54 storm, life and real-failure runs driven by the Structured Text files (about 2.5 min) |
 | `--hmi-mockups` | redraw the HMI mock-ups in `eae/hmi/` from reference runs |
 | `--port-kit` | regenerate the EAE port kit in `eae/` |
 | `--sensitivity` | S2 and S11 at operating levels of 5.5, 6.0 and 6.5 m |
 | `--weather FILE.csv` | replay any hourly weather record (`hour, rain_mm_h, evap_mm_d`) |
 
-## How it fits together (the live demo)
+## How it fits together (running in EAE)
 
 ```
 EAE (Soft dPAC)                                           Model on the computer (background, OPC UA server)
@@ -310,8 +321,8 @@ EAE (Soft dPAC)                                           Model on the computer 
 ```
 
 The optimizer never touches equipment. It only sees what EAE publishes, and EAE decides what is applied. Set it up
-with `SETUP.md`; `eae/BUILD_GUIDE.md` explains the EAE side block by block. (A Python stand-in for EAE follows the
-same protocol, for development and tests only.)
+with `SETUP.md`; `eae/BUILD_GUIDE.md` explains the EAE side block by block. Without EAE nothing runs: the model
+waits until EAE starts a run.
 
 **The EAE function blocks**
 
@@ -343,16 +354,17 @@ same protocol, for development and tests only.)
 | Path | Contents |
 |---|---|
 | `SETUP.md` | setting TailingsGuard up on a new computer and running it in EAE |
-| `run_demo.py`, `run_windows.bat`, `run_mac_linux.sh` | entry point, and the scripts that reproduce the results |
+| `run_demo.py` | installs TailingsGuard into EAE (`--model-install`, `--eae-install`), checks EAE runs, and runs the analysis |
+| `run_windows.bat`, `run_mac_linux.sh` | one-click scripts that reproduce the analysis (they do not run TailingsGuard) |
 | `tsf/params.py` | every assumption in one place (also `eae/params.csv`, marked with who sets each one on a site) |
 | `tsf/plant.py`, `tsf/model.py` | the Python model: physics plus optimizer, one step per call |
-| `tsf/eae_fbs.py` | the EAE function blocks in Python (the reference) |
+| `tsf/eae_fbs.py` | the EAE function blocks in Python: the reference the EAE blocks are checked against |
 | `tsf/application.py`, `tsf/controller.py` | the EAE application as a whole, the fixed-rules baseline, the simulated operator (`tsf/control_room.py`) |
 | `tsf/routine.py`, `tsf/life.py` | the manual OMS routine with its workload, and the life-stage results, catalogue and story cards |
 | `tsf/incidents.py`, `tsf/damages.py` | the three real failures replayed, and the two-layer damages calculation with its sources |
 | `tsf/hmi_mockups.py` | draws the HMI mock-ups from reference runs |
 | `tsf/optimizer.py`, `tsf/weather.py`, `tsf/datalist.py` | forecast optimizer, weather and forecasts, the data list |
-| `tsf/opcua_link.py`, `tsf/nodes.py` | model server, EAE stand-in, compare tool, OPC UA address space |
+| `tsf/opcua_link.py`, `tsf/nodes.py` | the model server EAE calls, its test client (`--opcua-check`), the compare tool, the OPC UA address space |
 | `tsf/eae_wiring.py`, `tsf/eae_project.py`, `tsf/eae_app.py` | generate the native EAE blocks, their wiring and the OPC UA application |
 | `tsf/eae_network.py` | runs the generated EAE network in Python for `--eae-check` |
 | `tsf/st_runtime.py` | runs the Structured Text files so the self-test can check them |

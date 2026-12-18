@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""TailingsGuard demo: one entry point for everything. Works the same on Windows, macOS and Linux.
+"""TailingsGuard: installs the product into EAE, and runs the analysis and checks behind it.
 
+TailingsGuard runs only in EcoStruxure Automation Expert (SETUP.md). This script installs it there
+(--model-install, --eae-install) and checks it (--compare-eae). Everything else runs the Python reference model
+that the results in results/ and docs/ and the checks of the EAE blocks come from; none of it runs TailingsGuard.
+Works the same on Windows, macOS and Linux.
+
+Install into EAE (Windows):
+  python run_demo.py --model-install FOLDER   install the pond model and planner in the background, for EAE to call
+  python run_demo.py --eae-install SOLUTION_FOLDER   write the wired application and HMI into an EAE solution
+  python run_demo.py --compare-eae F  check a recorded EAE run against the Python reference
+
+Analysis and checks (any computer; these do not run TailingsGuard):
   python run_demo.py                  all 17 storm scenarios x 3 strategies, figures and summary  (~2 min)
   python run_demo.py S2_extreme_storm only the named scenario(s)
   python run_demo.py --selftest       checks: water balance, interlocks, fault handling, determinism
   python run_demo.py --sensitivity    effect of the normal operating level (5.5 / 6.0 / 6.5 m)
-  python run_demo.py --opcua-check    repeat S2 over OPC UA; every scan must match the offline run
-  python run_demo.py --model-install FOLDER   install and start the model in the background, for EAE to drive
-  python run_demo.py --model-server   the same model server in this terminal (development)
-  python run_demo.py --eae-standin    the Python EAE stand-in against a model server (rehearsal / fallback)
-  python run_demo.py --rehearse       both in one process, in real time with --speed
-  python run_demo.py --compare-eae F  compare a recorded EAE run with the Python reference
+  python run_demo.py --opcua-check    test the model server's OPC UA interface: S2 must match the offline run
   python run_demo.py --port-kit       regenerate the EAE port kit (params, interfaces, nodes, data list, vectors)
-  python run_demo.py --eae-install SOLUTION_FOLDER   write the wired OPC UA application into an EAE solution
   python run_demo.py --eae-project    generate the native EAE blocks (eae/project) and check them with EAE's compiler
   python run_demo.py --eae-check      the generated EAE network against the reference, every scenario
   python run_demo.py --st-check       run every scenario from the Structured Text in eae/fb (about 2 min)
@@ -539,8 +544,8 @@ def cmd_opcua_check(scn, days):
     need("numpy", "asyncua")
     from tsf.opcua_link import check
     from tsf.scenarios import run
-    print(f"Running {scn} for {days:g} days over OPC UA: the Python model is the server, the Python EAE stand-in "
-          "is the client (the same calls EAE makes)...")
+    print(f"Running {scn} for {days:g} days over OPC UA: the Python model is the server, a test client "
+          "makes the same calls EAE makes...")
     t0 = time.time()
     r, rows = check(scn, "predictive", days=days)
     o, rows_o = run(scn, "predictive", days=days)
@@ -549,19 +554,6 @@ def cmd_opcua_check(scn, days):
           f"{r['hours_above_limit']} h above limit.")
     print("Every scan matches the offline run exactly." if same else "DIFFERS from the offline run.")
     return same
-
-
-def cmd_model_server(a):
-    need("numpy", "asyncua")
-    from tsf.opcua_link import serve_forever
-    serve_forever(a.port, str(RESULTS), a.live_scenario, a.record, a.days_override)
-
-
-def cmd_standin(a, rehearse):
-    need("numpy", "asyncua")
-    from tsf.opcua_link import standin
-    out = str(RESULTS / f"eae_run_{a.live_scenario}_rehearsal.csv") if rehearse else None
-    standin(a.live_scenario, a.record, a.url, a.speed, a.days_override, a.port if rehearse else None, out)
 
 
 def cmd_port_kit():
@@ -722,11 +714,8 @@ def main():
     ap.add_argument("scenarios", nargs="*", help="scenario names (default: all)")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--sensitivity", action="store_true")
-    ap.add_argument("--opcua-check", action="store_true", help="S2 over OPC UA must match the offline run")
-    ap.add_argument("--model-server", action="store_true", help="start the Python model as an OPC UA server for EAE")
+    ap.add_argument("--opcua-check", action="store_true", help="test the model server: S2 over OPC UA must match the offline run")
     ap.add_argument("--model-install", metavar="FOLDER", help="install the model server there and start it in the background")
-    ap.add_argument("--eae-standin", action="store_true", help="run the Python EAE stand-in against a model server")
-    ap.add_argument("--rehearse", action="store_true", help="model server + EAE stand-in in one process, in real time")
     ap.add_argument("--compare-eae", metavar="CSV", help="compare a recorded EAE run with the Python reference")
     ap.add_argument("--operator-delay-h", type=float, default=None,
                     help="compare: reference operator response time (0 = EAE with APPROVE wired TRUE)")
@@ -743,13 +732,9 @@ def main():
     ap.add_argument("--auto-approve", action="store_true", help="with --eae-install: approve every prompt (exact check only)")
     ap.add_argument("--eae-check", action="store_true",
                     help="run the generated EAE network in every scenario against the Python reference (about 1 min)")
-    ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for the live modes")
+    ap.add_argument("--live-scenario", default="S2_extreme_storm", help="scenario for --eae-install, --compare-eae and --opcua-check")
     ap.add_argument("--record", metavar="CSV", help="use an hourly weather record instead of the scenario's storm")
-    ap.add_argument("--url", default="opc.tcp://127.0.0.1:48410/tailingsguard/model", help="model server for --eae-standin")
-    ap.add_argument("--speed", type=float, default=None,
-                    help="live modes: simulated seconds per real second (e.g. 1200 = 1 day in 72 s)")
-    ap.add_argument("--port", type=int, default=48410)
-    ap.add_argument("--days", dest="days_override", type=float, default=None, help="live modes: run length in days")
+    ap.add_argument("--days", dest="days_override", type=float, default=None, help="--opcua-check: run length in days")
     ap.add_argument("--weather", metavar="CSV", help="hourly record: hour, rain_mm_h[, evap_mm_d]")
     a = ap.parse_args()
     os.chdir(ROOT)
@@ -765,10 +750,6 @@ def main():
         model_service.start(folder)
         return print(f"The pond model and planner run in the background from {folder}. EAE can start.\n"
                      f"To start them with Windows, run {folder / 'autostart_on.ps1'} once.")
-    if a.model_server:
-        return cmd_model_server(a)
-    if a.eae_standin or a.rehearse:
-        return cmd_standin(a, a.rehearse)
     if a.compare_eae:
         sys.exit(0 if cmd_compare(a) else 1)
     if a.port_kit:
